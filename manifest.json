@@ -1,11 +1,10 @@
 {
   "id": "coherence-wizard",
   "name": "Coherence Wizard",
-  "version": "0.0.44",
-  "minAppVersion": "1.13.0",
-  "description": "Organize, summarize, split, merge, and refine notes with local Ollama models and bulk file tools.",
+  "version": "0.0.45",
+  "minAppVersion": "1.14.4",
+  "description": "Organize and edit notes, capture memories, and create books. Printing and shipping are paid services.",
   "author": "Coherence Wizard",
   "authorUrl": "https://github.com/Coherence-Wizard",
-  "isDesktopOnly": true,
-  "fundingUrl": "https://www.buymeacoffee.com/rastovich"
+  "isDesktopOnly": true
 }

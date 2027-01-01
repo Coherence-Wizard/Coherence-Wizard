@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import esbuild from "esbuild";
 import process from "process";
 import { builtinModules as builtins } from "node:module";
@@ -13,13 +14,13 @@ const prod = (process.argv[2] === "production");
 
 const context = await esbuild.context({
     banner: {
-        js: banner,
+        js: banner + "/*!\n" + readFileSync("THIRD_PARTY_NOTICES.txt", "utf8").replaceAll("*/", "* /") + "*/",
     },
     entryPoints: ["main.ts"],
-    bundle: true,
+    platform: "node", bundle: true,
     external: [
         "obsidian",
-        "electron",
+        "electron", "@electron/remote",
         "@codemirror/autocomplete",
         "@codemirror/collab",
         "@codemirror/commands",
@@ -33,7 +34,7 @@ const context = await esbuild.context({
         "@lezer/lr",
         ...builtins],
     format: "cjs",
-    target: "es2018",
+    target: "es2022",
     logLevel: "info",
     sourcemap: prod ? false : "inline",
     treeShaking: true,

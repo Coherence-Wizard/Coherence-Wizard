@@ -77,9 +77,9 @@ const obsidian = { ItemView, Plugin, PluginSettingTab, Modal, Setting, Menu, TFi
 const cache = new Map();
 function load(file) {
     if (!cache.has(file)) {
-        const code = buildSync({ entryPoints: [path.join(__dirname, '..', file)], bundle: true, write: false, platform: 'node', format: 'cjs', external: ['obsidian'] }).outputFiles[0].text;
+        const code = buildSync({ entryPoints: [path.join(__dirname, '..', file)], bundle: true, write: false, platform: 'node', format: 'cjs', external: ['obsidian','electron','@electron/remote'] }).outputFiles[0].text;
         const exports = {};
-        const context = { module: { exports }, exports, console, AbortController, createFragment: () => new Element(), require: id => id === 'obsidian' ? obsidian : require(id) };
+        const context = { module: { exports }, exports, console, AbortController, Buffer, TextEncoder, TextDecoder, structuredClone, setTimeout, clearTimeout, createFragment: () => new Element(), require: id => id === 'obsidian' ? obsidian : id.includes('electron') ? {} : require(id) };
         vm.runInNewContext(code, context); cache.set(file, context.module.exports);
     }
     return cache.get(file);
@@ -99,7 +99,10 @@ test('editor, file, and folder menus use one submenu; censor precedes distill', 
         const items = menu.items[0].submenu.items, titles = items.map(item => item.title);
         assert.ok(titles.indexOf('Censor / alias') < titles.indexOf('Distill'));
         assert.equal(titles.includes('Smart move'), target instanceof TFolder);
-        for (const item of items) { item.click(); const modal = opened.at(-1); assert.ok(Object.values(modal).includes(target), item.title + ' must retain its target'); }
+        assert.equal(titles.includes('Book Print'), target instanceof TFile);
+        assert.equal(titles.includes('Local Note Editor'), target instanceof TFolder);
+        assert.ok(titles.includes('Memory Capture'));
+        for (const item of items.filter(i => !['Book Print','Local Note Editor','Memory Capture'].includes(i.title))) { item.click(); const modal = opened.at(-1); assert.ok(Object.values(modal).includes(target), item.title + ' must retain its target'); }
     }
     const editorMenu = new Menu(); handlers['editor-menu'](editorMenu, {}, { file: new TFile('note.md') });
     assert.equal(editorMenu.items.length, 1);
@@ -125,7 +128,7 @@ test('upgrade resets recursive settings once, preserving dictionaries and subseq
 
 test('one-click dashboard is not registered; individual commands remain', async () => {
     const { plugin } = await fixture();
-    assert.deepEqual(plugin.views.map(view => view[0]), ['coherence-summarization-progress']); assert.equal(plugin.ribbons.length, 0);
+    assert.deepEqual(plugin.views.map(view => view[0]), ['coherence-local-note-editor-review','coherence-summarization-progress']); assert.deepEqual(plugin.ribbons.map(r=>r[0]), ['book','camera']);
     assert.ok(plugin.commands.length > 8);
     assert.ok(!plugin.commands.some(command => /wizard|dashboard/.test(command.id)));
 });
@@ -219,7 +222,7 @@ test('sidebar displays completed batch progress and exactly one stop action', as
         stop: () => { stops++; },
         subscribe: callback => { callback(); return () => { unsubscribed = true; }; },
     };
-    const view = plugin.views[0][1]({}); await view.onOpen();
+    const view = plugin.views.find(([id]) => id === 'coherence-summarization-progress')[1]({}); await view.onOpen();
     const progress = view.contentEl.children.find(element => element.tag === 'progress');
     assert.equal(progress.max, 8); assert.equal(progress.value, 3);
     const buttons = view.contentEl.settings.flatMap(setting => setting.controls).filter(control => control.text);
@@ -355,11 +358,46 @@ test('completed right-pane batches list every failed note and reason after reope
         { path: 'notes/First.md', reason: 'Server unavailable' }, { path: 'notes/Second.md', reason: 'summary_short exceeds limit' },
     ] };
     for (let i = 0; i < 2; i++) {
-        const view = plugin.views[0][1]({}); await view.onOpen();
+        const view = plugin.views.find(([id]) => id === 'coherence-summarization-progress')[1]({}); await view.onOpen();
         const list = view.contentEl.children.find(element => element.tag === 'ul');
         assert.equal(list.children.length, 2);
         assert.equal(list.children[0].children[0].text, 'notes/First.md'); assert.equal(list.children[0].children[1].text, 'Server unavailable');
         assert.equal(list.children[1].children[0].text, 'notes/Second.md'); assert.equal(list.children[1].children[1].text, 'summary_short exceeds limit');
         await view.onClose();
     }
+});
+
+test('YAML apply remembers batch options after reload, cancel and single-note use', async () => {
+    const folder = new TFolder('notes');
+    const open = (host, target) => {
+        const menu = new Menu();
+        host.handlers['file-menu'](menu, target);
+        menu.items[0].submenu.items.find(i => i.title === 'Apply YAML template').click();
+        const modal = opened.at(-1);
+        modal.onOpen();
+        return modal;
+    };
+    const host = await fixture();
+    const first = open(host, folder);
+    const fields = first.contentEl.settings;
+    fields.find(s => s.name === 'Template fields').controls[0].change('summary\ntags\ntags');
+    first.addDate = false;
+    first.recursive = true;
+    host.app.vault.getAbstractFileByPath = () => folder;
+    fields.at(-1).controls[0].click();
+    await new Promise(resolve => setImmediate(resolve));
+    const next = await fixture(host.plugin.saved);
+    const reopened = open(next, folder);
+    assert.equal(reopened.template, 'summary\ntags');
+    assert.equal(reopened.addDate, false);
+    assert.equal(reopened.recursive, true);
+    reopened.template = 'discard'; reopened.close();
+    const single = open(next, new TFile('note.md'));
+    assert.equal(single.template, 'summary\ntags');
+    const data = {tags:['original']};
+    next.app.fileManager = {processFrontMatter: (_, fn) => fn(data)};
+    single.contentEl.settings.at(-1).controls[0].click();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(data.tags, ['original']);
+    assert.equal(next.plugin.saved.yamlRecursive, true);
 });

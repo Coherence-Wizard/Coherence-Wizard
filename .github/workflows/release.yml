@@ -37,4 +37,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
-        run: gh release create "$RELEASE_TAG" main.js manifest.json styles.css "coherence-wizard-${RELEASE_TAG}.zip" --title "Coherence Wizard $RELEASE_TAG" --generate-notes
+        run: gh release create "$RELEASE_TAG" main.js manifest.json styles.css "coherence-wizard-${RELEASE_TAG}.zip" --title "Coherence Wizard $RELEASE_TAG" --notes "Adds Book Print, Memory Capture and Local Note Editor. Apply YAML template remembers the last applied fields and options. Requires Obsidian desktop 1.14.4 or later. Printing and shipping are paid services."

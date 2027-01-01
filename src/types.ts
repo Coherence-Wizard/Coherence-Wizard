@@ -112,6 +112,9 @@ export interface CoherenceSettings extends AIConnectionSettings {
     contextMenuCensor: boolean;
     contextMenuSmartMove: boolean;
     contextMenuDistill: boolean;
+    contextMenuBook: boolean;
+    contextMenuMemory: boolean;
+    contextMenuEditor: boolean;
     contextMenuRating: boolean;
 
 }

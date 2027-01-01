@@ -29,8 +29,8 @@ export class YamlTemplateService {
                 // 3. Add template keys in order
                 for (const key of templateOrder) {
                     const sanitizedKey = this.sanitizeKey(key);
-                    if (sanitizedKey) {
-                        frontmatter[sanitizedKey] = existingData[sanitizedKey] !== undefined ? existingData[sanitizedKey] : "";
+                    if (sanitizedKey && !Object.prototype.hasOwnProperty.call(frontmatter, sanitizedKey)) {
+                        frontmatter[sanitizedKey] = existingData[sanitizedKey] !== undefined ? existingData[sanitizedKey] : (sanitizedKey === 'tags' ? [] : '');
                         delete existingData[sanitizedKey]; // Remove from existing so we don't duplicate
                     }
                 }

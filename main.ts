@@ -1,3 +1,6 @@
+import BookPrint from './features/book/src/main';
+import MemoryCapture from './features/memory/src/main';
+import LocalNoteEditor from './features/editor/plugin';
 import { App, Notice, Plugin, PluginSettingTab, Setting, TFile, TFolder, Menu } from 'obsidian';
 import { AtomizerModal } from './src/ui/atomizer-modal';
 import { SummarizerModal } from './src/ui/summarizer-modal';
@@ -187,15 +190,27 @@ Bob, Robert = Ed`
     contextMenuCensor: true,
     contextMenuSmartMove: true,
     contextMenuDistill: true,
+    contextMenuBook: true,
+    contextMenuMemory: true,
+    contextMenuEditor: true,
     contextMenuRating: true,
 };
 
 export default class CoherencePlugin extends Plugin {
-    settings: CoherenceSettings;
+    declare settings: CoherenceSettings;
+    book: BookPrint;
+    memory: MemoryCapture;
+    editor: LocalNoteEditor;
     summarizationJob: SummarizationJob;
 
     async onload() {
         await this.loadSettings();
+        this.book = new BookPrint(this);
+        this.memory = new MemoryCapture(this);
+        this.editor = new LocalNoteEditor(this);
+        await this.book.onload();
+        await this.memory.onload();
+        await this.editor.onload();
         this.summarizationJob = new SummarizationJob(this.app);
         this.registerView(VIEW_TYPE_SUMMARIZATION, leaf => new SummarizationView(leaf, this.summarizationJob));
         this.addCommand({
@@ -414,13 +429,16 @@ export default class CoherencePlugin extends Plugin {
             await this.saveSettings();
         };
         const actions = [
+            { enabled: this.settings.contextMenuBook && target instanceof TFile && target.extension === 'md', title: 'Book Print', icon: 'book', open: () => { if (target instanceof TFile) this.book.create(target); } },
+            { enabled: this.settings.contextMenuMemory, title: 'Memory Capture', icon: 'camera', open: () => this.memory.capture() },
+            { enabled: this.settings.contextMenuEditor && target instanceof TFolder, title: 'Local Note Editor', icon: 'wand-sparkles', open: () => { if (target instanceof TFolder) this.editor.edit(target); } },
             { enabled: this.settings.contextMenuDateFix, title: 'Date fix', icon: 'calendar', open: () => new DateFixModal(this.app, this.settings, target).open() },
             { enabled: this.settings.contextMenuSmartMove && target instanceof TFolder, title: 'Smart move', icon: 'folder-output', open: () => {
                 if (target instanceof TFolder) new SmartMoveModal(this.app, target).open();
             } },
             { enabled: this.settings.contextMenuMerge, title: 'Merge', icon: 'merge', open: () => new MergeModal(this.app, this.settings, target).open() },
             { enabled: this.settings.contextMenuAtomize, title: 'Atomize', icon: 'scissors', open: () => new AtomizerModal(this.app, this.settings, target).open() },
-            { enabled: this.settings.contextMenuYamlTemplate, title: 'Apply YAML template', icon: 'layout-template', open: () => new YamlTemplateModal(this.app, this.settings, target).open() },
+            { enabled: this.settings.contextMenuYamlTemplate, title: 'Apply YAML template', icon: 'layout-template', open: () => new YamlTemplateModal(this.app, this.settings, target, () => this.saveSettings()).open() },
             { enabled: this.settings.contextMenuSummarize, title: 'Summarize', icon: 'lines-of-text', open: () => new SummarizerModal(this.app, this.settings, saveSetting, target, request => this.startSummarization(request)).open() },
             { enabled: this.settings.contextMenuCategorize, title: 'Categorize', icon: 'folder', open: () => new CategorizeHubModal(this.app, this.settings, saveSetting, target).open() },
             { enabled: this.settings.contextMenuParseAndMove, title: 'Parse and copy', icon: 'folder-input', open: () => new ParseAndMoveModal(this.app, this.settings, target).open() },
@@ -473,6 +491,9 @@ export default class CoherencePlugin extends Plugin {
     }
 
     onunload() {
+        this.book?.onunload();
+        this.memory?.onunload();
+        this.editor?.onunload();
         this.summarizationJob?.dispose();
     }
 }
@@ -516,6 +537,9 @@ class CoherenceSettingTab extends PluginSettingTab {
             { id: 'about', name: 'About' },
             { id: 'connection', name: 'AI connection' },
             { id: 'contextmenu', name: 'Context Menu' },
+            { id: 'book', name: 'Book Print' },
+            { id: 'memory', name: 'Memory Capture' },
+            { id: 'editor', name: 'Local Note Editor' },
             { id: 'datefix', name: 'Date Fix' },
             { id: 'merge', name: 'Merge' },
             { id: 'atomizer', name: 'Atomization' },
@@ -550,6 +574,8 @@ class CoherenceSettingTab extends PluginSettingTab {
                 this.renderRatingSettings(containerEl);
             } else if (this.activeTab === 'contextmenu') {
                 this.renderContextMenuSettings(containerEl);
+            } else if (this.activeTab === 'book' || this.activeTab === 'memory' || this.activeTab === 'editor') {
+                this.plugin[this.activeTab].display(containerEl.createDiv());
             } else if (this.activeTab === 'datefix') {
                 this.renderDateFixSettings(containerEl);
             } else if (this.activeTab === 'merge') {
@@ -589,7 +615,7 @@ class CoherenceSettingTab extends PluginSettingTab {
 
         containerEl.createEl('p',).appendText('For local AI, start Ollama or Unsloth and select an installed model. You can also configure another OpenAI-compatible endpoint. Model availability and authentication depend on your server.')
 
-        containerEl.createEl('a', { href: 'https://www.buymeacoffee.com/rastovich', text: 'Support development' });
+
 
         new Setting(containerEl).setName('Configuration').setHeading();
 
@@ -710,6 +736,9 @@ class CoherenceSettingTab extends PluginSettingTab {
             { key: 'contextMenuParseAndMove', name: 'Parse and copy', description: 'Copy matching content into category folders. Available for files and folders.' },
             { key: 'contextMenuCensor', name: 'Censor / alias', description: 'Replace dictionary terms with aliases or masking characters, without AI. Available for files and folders.' },
             { key: 'contextMenuDistill', name: 'Distill', description: 'Rewrite personal text or extract wisdom with the selected AI provider. Available for files and folders.' },
+            { key: 'contextMenuBook', name: 'Book Print', description: 'Create a book from a Markdown note.' },
+            { key: 'contextMenuMemory', name: 'Memory Capture', description: 'Save a new memory in the configured destination folder.' },
+            { key: 'contextMenuEditor', name: 'Local Note Editor', description: 'Review proposed edits for a folder.' },
             { key: 'contextMenuRating', name: 'Rating', description: 'Write AI-generated ratings to frontmatter. Available for files and folders.' },
         ];
         for (const feature of features) {

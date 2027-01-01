@@ -9,13 +9,13 @@ export class YamlTemplateModal extends Modal {
     addDate = true;
     template: string;
 
-    constructor(app: App, settings: CoherenceSettings, target?: TFile | TFolder) {
+    constructor(app: App, private settings: CoherenceSettings, target?: TFile | TFolder, private persist?: () => Promise<void>) {
         super(app);
         this.service = new YamlTemplateService(app);
         this.target = target || null;
         this.recursive = settings.yamlRecursive;
         this.addDate = settings.yamlAddDate;
-        this.template = settings.yamlTemplate || "date\nsummary\nsummary model\naudited\nrating";
+        this.template = settings.yamlTemplate ?? "date\nsummary\nsummary model\naudited\nrating";
     }
 
     onOpen() {
@@ -35,7 +35,7 @@ export class YamlTemplateModal extends Modal {
 
         new Setting(contentEl)
             .setName('Template fields')
-            .setDesc('One field per line. These will be ordered first.')
+            .setDesc('One field per line. Applied fields and options are remembered for next time.')
             .addTextArea(text => text
                 .setValue(this.template)
                 .setPlaceholder(placeholder)
@@ -61,15 +61,25 @@ export class YamlTemplateModal extends Modal {
                 .onClick(() => {
                     void (async () => {
                         btn.setButtonText('Processing...').setDisabled(true);
-                        const order = this.template.split('\n').map(s => s.trim()).filter(s => s);
+                        const order = [...new Set(this.template.split('\n').map(s => s.trim()).filter(Boolean))];
+                        const addDate = this.addDate;
+                        const recursive = this.recursive;
 
                         try {
                             if (this.target instanceof TFile) {
-                                await this.service.processFile(this.target, order, this.addDate);
+                                await this.service.processFile(this.target, order, addDate);
                                 new Notice('YAML updated');
                             } else if (this.target instanceof TFolder) {
-                                const res = await this.service.processFolder(this.target.path, order, this.addDate, this.recursive);
+                                const res = await this.service.processFolder(this.target.path, order, addDate, recursive);
                                 new Notice(`Processed: ${res.processed}, Errors: ${res.errors}`);
+                            }
+                            this.settings.yamlTemplate = order.join('\n');
+                            this.settings.yamlAddDate = addDate;
+                            if (this.target instanceof TFolder) this.settings.yamlRecursive = recursive;
+                            try {
+                                await this.persist?.();
+                            } catch {
+                                new Notice('Could not save YAML defaults for next time.');
                             }
                             this.close();
                         } catch {

@@ -12,3 +12,7 @@ Releases/
 .env.*
 *.pem
 *.key
+
+book-print.json
+memory-capture.json
+local-note-editor.json

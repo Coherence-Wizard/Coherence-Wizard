@@ -4,17 +4,26 @@ Organize, summarize, split, merge, and refine notes in Obsidian. Coherence Wizar
 
 ## Install
 
-Requires **Obsidian desktop 1.13.0 or later**. Mobile is not supported.
+Requires **Obsidian desktop 1.14.4 or later**. Mobile is not supported.
 
 Install from [the Obsidian community directory](https://community.obsidian.md/plugins/coherence-wizard), or search for **Coherence Wizard** in **Settings → Community plugins → Browse**.
 
 For manual installation:
 
-1. Download `main.js`, `manifest.json`, and `styles.css` from the [latest release](https://github.com/Coherence-Wizard/Coherence-Wizard/releases/latest), or download and extract `coherence-wizard-0.0.39.zip`.
+1. Download `main.js`, `manifest.json`, and `styles.css` from the [latest release](https://github.com/Coherence-Wizard/Coherence-Wizard/releases/latest), or download and extract `coherence-wizard-0.0.45.zip`.
 2. Put those three files in `<your vault>/.obsidian/plugins/coherence-wizard/` (use your configured settings folder if it differs from `.obsidian`).
 3. Restart Obsidian, open **Settings → Community plugins**, and enable **Coherence Wizard**.
 
 Back up your vault and try the tools on copied notes before running bulk operations.
+
+## New in 0.0.45
+
+- **Book Print** opens a Markdown note as a 6 × 9 book. Use the book ribbon or the Coherence Wizard submenu to preview, edit covers and export PDFs. The resume command opens your latest saved project. To import projects before creating any, disable standalone Book Print and use Settings → Coherence Wizard → Book Print → Import earlier data.
+- **Memory Capture** opens from the camera ribbon or the submenu. Capture a photo and narration, review the transcript and save a linked note in your chosen folder. Use the image metadata command to inspect embedded text.
+- **Local Note Editor** opens from a folder’s Coherence Wizard submenu. Select a provider and model in its settings first. Review proposed changes in the sidebar before applying them. The review queue is temporary.
+- **Apply YAML template** remembers the applied field order, filename date option and folder recursion. Canceling leaves the previous choices intact. New `tags` fields start as empty lists. Existing tag values are preserved.
+
+Each feature has a tab in Settings → Coherence Wizard. Disable the corresponding standalone plugins to avoid duplicate controls.
 
 ## Get started
 
@@ -74,7 +83,11 @@ The desktop summarizer uses an abortable HTTP connection to the selected provide
 
 AI requests send note content, filenames included in prompts, instructions, and applicable dictionary text to the **provider endpoint you configure**. Model lists are requested from that endpoint when you refresh models or open a tool’s model chooser. With a local server and local models, processing stays on that computer. A remote server or cloud-backed model can send this data elsewhere; its operator controls handling and retention.
 
-The plugin has no analytics, telemetry, advertising, remote images, account requirement, or paid features. It does not access files outside the vault. Settings and user dictionaries are saved locally in the plugin's `data.json`; do not include that file when sharing the plugin. The release contains generic examples only.
+Book Print renders PDFs locally and lets you choose an export path. Printing and shipping cost money. Quotes send shipping and contact details to the configured print service. Validation and checkout also upload book PDFs. See the [Book Print project](https://github.com/Coherence-Wizard/book-print) for service details.
+
+Memory Capture uses camera and microphone permissions when requested. Depending on the chosen provider, audio or transcripts may go to a speech service, Gemini, Groq, OpenAI or your configured server. Narration can be embedded in image metadata. Check photos before sharing. Local Note Editor sends editable text to its own configured endpoint and uses Obsidian secret storage for API keys.
+
+Keep `data.json`, `book-print.json`, `memory-capture.json` and `local-note-editor.json` private. These files may include manuscripts, addresses, prompts, order details and credentials.
 
 ## Build and check
 
@@ -93,7 +106,6 @@ GitHub Actions checks pushes and pull requests. To release a future version, upd
 
 ## Support and license
 
-If you find the plugin useful, you can [support development](https://www.buymeacoffee.com/rastovich). Donations are optional.
 
 Report reproducible problems through [GitHub issues](https://github.com/Coherence-Wizard/Coherence-Wizard/issues). Use example notes and remove personal information from reports.
 
