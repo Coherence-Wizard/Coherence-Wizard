@@ -59,7 +59,7 @@ export default class VisualMemoryCapturePlugin extends FeatureStorage {
     // Command: Capture Visual Memory (Photo + Audio)
     this.host.addCommand({
       id: "capture-visual-memory",
-      name: "Capture visual memory (Photo + Audio)",
+      name: "Capture memory (photo, audio or text)",
       callback: () => {
         this.capture();
       },

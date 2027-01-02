@@ -4,33 +4,41 @@ Organize, summarize, split, merge, and refine notes in Obsidian. Coherence Wizar
 
 ## Install
 
-Requires **Obsidian desktop 1.14.4 or later**. Mobile is not supported.
+Requires **Obsidian 1.14.4 or later**. Mobile runs Memory Capture. The full toolset is available on desktop.
 
 Install from [the Obsidian community directory](https://community.obsidian.md/plugins/coherence-wizard), or search for **Coherence Wizard** in **Settings → Community plugins → Browse**.
 
 For manual installation:
 
-1. Download `main.js`, `manifest.json`, and `styles.css` from the [latest release](https://github.com/Coherence-Wizard/Coherence-Wizard/releases/latest), or download and extract `coherence-wizard-0.1.0.zip`.
+1. Download `main.js`, `manifest.json`, and `styles.css` from the [latest release](https://github.com/Coherence-Wizard/Coherence-Wizard/releases/latest), or download and extract `coherence-wizard-0.2.0.zip`.
 2. Put those three files in `<your vault>/.obsidian/plugins/coherence-wizard/` (use your configured settings folder if it differs from `.obsidian`).
 3. Restart Obsidian, open **Settings → Community plugins**, and enable **Coherence Wizard**.
 
 Back up your vault and try the tools on copied notes before running bulk operations.
 
-## Version 0.1.0
+## Version 0.2.0
+
+**Mobile Memory Capture** — Enable Coherence Wizard in your mobile vault and run **Capture memory** from the command palette or tap the camera ribbon. You can also open it from the file menu or plugin settings. Take or choose a photo, record narration, choose an existing audio file, or type directly in the transcript. Save any combination without an AI account. The default folder is Memories. Camera, microphone, speech recognition and file format support depend on your device and permissions. On mobile, tap Transcribe to send recorded audio to your configured transcription service. Memory Capture keeps its own provider settings. A phone’s localhost address points to the phone itself.
+
+**One AI connection** — Choose the provider and model once under **Settings → Coherence Wizard → AI connection**. Local Note Editor, Summarize, Categorize, ratings, AI Censor and Distill use that model. The previous shared model ID is retained. Tool-specific model overrides are ignored. Censor’s AI mode still requires a local endpoint. Check the destination before starting a batch.
+
+**Distill** — Choose Generalize, Extract wisdom or Copy only in a single dialog. Set the default action and edit prompts under Distill. Copy only makes no AI requests. Output keeps the original frontmatter, and you can include a source link. Review personal details before sharing.
+
+## Tools
 
 **Preparing a book** — Right-click a folder and choose **Coherence Wizard → Merge → Combine notes**. Filter by one tag, any listed tag, or all listed tags. Both inline and frontmatter tags count. With subtags enabled, `#writing` also matches `#writing/ideas`. Sort by name or a property such as `date` or `chapter`, then use **Preview order**. Missing values come last. Combine creates a new Markdown note and keeps all sources. Use **Book Print** on that note.
 
-**Categorize** now includes rating settings. Its model list loads on opening and **Refresh models** checks the server again. Choose **Categorize → Auto rate** to score notes. **Distill → Extract wisdom** offers rewriting or copying. Parse and Copy has been removed.
+**Categorize** now includes rating settings. The shared model list loads in **AI connection** and **Refresh models** checks the server again. Choose **Categorize → Auto rate** to score notes. **Distill → Extract wisdom** offers rewriting or copying. Parse and Copy has been removed.
 
 **Markdown dictionaries** — In Categorize or Censor settings, select a dictionary and use **Choose note**. Put one category per line, optionally followed by a semicolon and description, such as `Travel; journeys and destinations`. For Censor use one mapping per line, such as `Name, Variant = Alias`. Headings, blank lines and frontmatter are skipped. Linked notes are validated on selection and reread before each run. Use **Use typed entries** to switch back. Category labels and descriptions go to the configured AI provider.
 
-**Local AI rewrite** — In Censor settings, choose a local model and edit the default prompt. From **Censor / alias** select **Local AI rewrite**. It sends note bodies to a loopback endpoint and writes numbered copies in a Censored folder. Use a server and model that run locally without forwarding data. Check the output before sharing. AI can miss identifiers or alter meaning.
+**Local AI rewrite** — Choose a local model in AI connection and edit the default prompt in Censor settings. From **Censor / alias** select **Local AI rewrite**. It sends note bodies to a loopback endpoint and writes numbered copies in a Censored folder. Use a server and model that run locally without forwarding data. Check the output before sharing. AI can miss identifiers or alter meaning.
 
 ## Integrated tools
 
 - **Book Print** opens a Markdown note as a 6 × 9 book. Use the book ribbon or the Coherence Wizard submenu to preview, edit covers and export PDFs. The resume command opens your latest saved project. To import projects before creating any, disable standalone Book Print and use Settings → Coherence Wizard → Book Print → Import earlier data.
 - **Memory Capture** opens from the camera ribbon or the submenu. Capture a photo and narration, review the transcript and save a linked note in your chosen folder. Use the image metadata command to inspect embedded text.
-- **Local Note Editor** opens from a folder’s Coherence Wizard submenu. Select a provider and model in its settings first. Review proposed changes in the sidebar before applying them. The review queue is temporary.
+- **Local Note Editor** opens from a folder’s Coherence Wizard submenu. Select a provider and model in AI connection first. Review proposed changes in the sidebar before applying them. The review queue is temporary.
 - **Apply YAML template** remembers the applied field order, filename date option and folder recursion. Canceling leaves the previous choices intact. New `tags` fields start as empty lists. Existing tag values are preserved.
 
 Each feature has a tab in Settings → Coherence Wizard. Disable the corresponding standalone plugins to avoid duplicate controls.
@@ -39,13 +47,13 @@ Each feature has a tab in Settings → Coherence Wizard. Disable the correspondi
 
 Open **Settings → Coherence Wizard** to configure the tools. Use the command palette or the **Coherence Wizard** submenu in a note, folder, or editor’s right-click menu to open a tool. Review each dialog's options before running it.
 
-Configure **Settings → Coherence Wizard → AI connection**. This connection is shared by Summarizer, Categorizer, Rating, Generalizer, and Wisdom:
+Configure **Settings → Coherence Wizard → AI connection**. The available providers include the following.
 
 - **Ollama:** run [Ollama](https://ollama.com/) with a downloaded model. The default URL is `http://localhost:11434`.
 - **Unsloth · OpenAI compatible:** start Unsloth, enter its API base URL (normally `http://127.0.0.1:8888/v1`) and API key, then click **Refresh models** and select an exact model ID. This preset supports Unsloth’s model-unload endpoint.
 - **OpenAI compatible:** enter a server’s API base URL including its prefix (usually `/v1`), plus an API key if required. The plugin uses `/models` and `/chat/completions`, with bearer authentication and cancellable summarization requests.
 
-You can enter a **Model ID** manually if model listing is unavailable. Shared model selection updates all AI tools; individual tool tabs can override it. The plugin does not install servers or models. API keys are masked in settings but saved in the local plugin `data.json`, which should not be shared. File operations and short-note summary copies do not need an AI server.
+You can enter a **Model ID** manually if model listing is unavailable. The selection applies to each shared tool on its next run. The plugin does not install servers or models. API keys are masked in settings but saved in the local plugin `data.json`, which should not be shared. File operations and short-note summary copies do not need an AI server.
 
 The example dictionaries and folder names are generic. Replace them with your own categories and aliases in settings. In the censor dictionary, use `Example Name, Example Variant = Alias`.
 
@@ -64,13 +72,13 @@ The example dictionaries and folder names are generic. Replace them with your ow
 - **Censor / Alias:** a separate settings tab and context-menu entry before Distill. Choose dictionary replacement, masking or a local AI rewrite.
 - **Distill:** generalize personal notes or extract wisdom using the selected AI provider; wisdom also offers copy-only mode. These tools do not guarantee anonymization; inspect their output before sharing.
 
-**Recursive processing is off by default for every tool.** Only immediate files in the selected folder are processed unless you enable recursion. Upgrading to 0.0.37 resets older saved recursive defaults to off once; later opt-ins are preserved. Smart Move and Wisdom now have explicit recursive toggles. The one-click dashboard, ribbon icon, command, and settings tab have been removed; individual tools remain available.
+**Recursive processing is off by default for every tool.** Only immediate files in the selected folder are processed unless you enable recursion. Upgrading to 0.0.37 resets older saved recursive defaults to off once; later opt-ins are preserved. Smart Move and Distill have explicit recursive toggles. The one-click dashboard, ribbon icon, command, and settings tab have been removed; individual tools remain available.
 
 Some tools modify existing notes or previously generated output. There is no plugin-wide undo or automatic backup. Trash follows Obsidian's configured deletion preference; a failed batch can leave some operations completed.
 
 ## Background summarization
 
-Open **Coherence Wizard → Summarize** from a note or folder’s context menu. Choose the model and summary mode, then start. The setup dialog closes and the right sidebar reveals a progress bar showing completed notes out of the batch total, saved/skipped/failed counts, the current note, and the current prompt stage. Obsidian remains usable throughout the run.
+Open **Coherence Wizard → Summarize** from a note or folder’s context menu. Choose the summary mode, then start. The setup dialog closes and the right sidebar reveals a progress bar showing completed notes out of the batch total, saved/skipped/failed counts, the current note, and the current prompt stage. Obsidian remains usable throughout the run.
 
 - **Add short summary** is optional and off by default under **Settings → Coherence Wizard → Summarize**, with an override in the start dialog. It adds `summary_short` alongside `summary`, with a default maximum of **10 words**. It condenses the normal summary in one additional AI request, or copies its cleaned text directly when already within the short word limit. This may use AI even when the normal summary was copied from a short body. With overwrite off, it can fill a missing `summary_short` while preserving the existing `summary`; existing fields are replaced only when overwrite is on. Both requested fields are saved together after generation succeeds. Stop, edit protection, thinking controls, and automatic unloading apply to the extra request too.
 - **Main summary maximum words** and **Short summary maximum words** are editable in settings and in the batch dialog. The short-summary limit is hidden while **Add short summary** is off and retains its value when re-enabled. Defaults are **50** and **10**; enter whole numbers from **1 to 10000**. The main limit also determines whether a cleaned note body can be copied directly. Both modes enforce the final main-summary limit. `{max_words}` in prompts expands to the selected main limit; the final-stage instruction uses that limit even with older custom prompt wording.
@@ -89,11 +97,11 @@ The desktop summarizer uses an abortable HTTP connection to the selected provide
 
 ## Privacy and network use
 
-AI requests send note content, filenames included in prompts, instructions, and applicable dictionary text to the **provider endpoint you configure**. Model lists are requested from that endpoint when you refresh models or open a tool’s model chooser. With a local server and local models, processing stays on that computer. A remote server or cloud-backed model can send this data elsewhere; its operator controls handling and retention.
+AI requests send note content, filenames included in prompts, instructions, and applicable dictionary text to the **provider endpoint you configure**. The plugin requests the model list when you open AI connection or refresh models. With a local server and local models, processing stays on that computer. A remote server or cloud-backed model can send this data elsewhere; its operator controls handling and retention.
 
 Book Print renders PDFs locally and lets you choose an export path. Printing and shipping cost money. Quotes send shipping and contact details to the configured print service. Validation and checkout also upload book PDFs. See the [Book Print project](https://github.com/Coherence-Wizard/book-print) for service details.
 
-Memory Capture uses camera and microphone permissions when requested. Depending on the chosen provider, audio or transcripts may go to a speech service, Gemini, Groq, OpenAI or your configured server. Narration can be embedded in image metadata. Check photos before sharing. Local Note Editor sends editable text to its own configured endpoint and uses Obsidian secret storage for API keys.
+Memory Capture uses camera and microphone permissions when requested. Depending on the chosen provider, audio or transcripts may go to a speech service, Gemini, Groq, OpenAI or your configured server. Narration can be embedded in image metadata. Check photos before sharing. Local Note Editor sends editable text to the shared AI endpoint using the configured credentials.
 
 Keep `data.json`, `book-print.json`, `memory-capture.json` and `local-note-editor.json` private. These files may include manuscripts, addresses, prompts, order details and credentials.
 

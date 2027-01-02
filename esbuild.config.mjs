@@ -16,7 +16,7 @@ const context = await esbuild.context({
     banner: {
         js: banner + "/*!\n" + readFileSync("THIRD_PARTY_NOTICES.txt", "utf8").replaceAll("*/", "* /") + "*/",
     },
-    entryPoints: ["main.ts"],
+    entryPoints: ["entry.js"],
     platform: "node", bundle: true,
     external: [
         "obsidian",

@@ -18,7 +18,6 @@ export class CategorizerModal extends Modal {
     moveToFolder: boolean;
     tagHandlingMode: 'overwrite' | 'append' | 'skip' = 'append';
     recursive = false;
-    ollamaModels: string[] = [];
 
     constructor(app: App, settings: CoherenceSettings, target?: unknown) {
         super(app);
@@ -28,7 +27,7 @@ export class CategorizerModal extends Modal {
         this.target = target;
 
         // Initialize state from settings
-        this.model = settings.categorizerModel || 'llama3';
+        this.model = settings.summarizerModel;
         this.selectedDictionary = settings.categorizerActiveDictionary || 'General';
         this.maxCategories = settings.categorizerMaxCategories || 1;
         this.applyAsTag = settings.categorizerApplyAsTag;
@@ -36,23 +35,7 @@ export class CategorizerModal extends Modal {
         this.moveToFolder = settings.categorizerMoveToFolder;
     }
 
-    async onOpen() {
-        await this.fetchModels();
-        this.display();
-    }
-
-    async fetchModels() {
-        try {
-            const ollama = createAIService(this.settings);
-            this.ollamaModels = await ollama.listModels();
-            if (this.ollamaModels.length === 0) {
-                this.ollamaModels = [];
-            }
-        } catch {
-            new Notice('Failed to fetch models');
-            this.ollamaModels = [];
-        }
-    }
+    onOpen() { this.display(); }
 
     display() {
         const { contentEl } = this;
@@ -68,17 +51,7 @@ export class CategorizerModal extends Modal {
             return;
         }
 
-        // Model Dropdown
-        new Setting(contentEl)
-            .setName('Model')
-            .addDropdown((drop: DropdownComponent) => {
-                this.ollamaModels.forEach(m => { drop.addOption(m, m); });
-                if (!this.ollamaModels.includes(this.model)) {
-                    drop.addOption(this.model, this.model);
-                }
-                drop.setValue(this.model)
-                    .onChange((v: string) => this.model = v);
-            });
+        new Setting(contentEl).setName('AI connection').setDesc(this.model || 'Choose a model in AI connection.');
 
         // Dictionary Dropdown
         new Setting(contentEl)

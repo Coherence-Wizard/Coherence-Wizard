@@ -73,7 +73,7 @@ class Plugin {
 }
 class ItemView { constructor(leaf) { this.leaf = leaf; this.contentEl = new Element(); } }
 class PluginSettingTab { constructor(app) { this.app = app; this.containerEl = new Element(); } }
-const obsidian = { FuzzySuggestModal: Modal, ItemView, Plugin, PluginSettingTab, Modal, Setting, Menu, TFile, TFolder, Notice: class {}, normalizePath: p => p, requestUrl: async () => ({ json: { models: [] } }) };
+const obsidian = { Platform:{isDesktop:true}, FuzzySuggestModal: Modal, ItemView, Plugin, PluginSettingTab, Modal, Setting, Menu, TFile, TFolder, Notice: class {}, normalizePath: p => p, requestUrl: async () => ({ json: { models: [] } }) };
 const cache = new Map();
 function load(file) {
     if (!cache.has(file)) {
@@ -115,7 +115,7 @@ test('editor, file, and folder menus use one submenu; censor precedes distill', 
 test('upgrade resets recursive settings once, preserving dictionaries and subsequent opt-ins', async () => {
     const { plugin } = await fixture();
     const recursiveKeys = Object.keys(plugin.settings).filter(key => key.endsWith('Recursive'));
-    assert.ok(recursiveKeys.length >= 9);
+    assert.ok(recursiveKeys.length >= 8);
     for (const key of recursiveKeys) assert.equal(plugin.settings[key], false, key);
     const old = { ...plugin.settings, recursiveDefaultsVersion: undefined, censorDictionaries: [{ name: 'Personal', content: 'Example = Alias' }] };
     for (const key of recursiveKeys) old[key] = true;
@@ -161,8 +161,8 @@ test('recursive dialog defaults are off and saved opt-ins reach every configurab
     const cases = [
         ['yaml-template', 'YamlTemplateModal', 'yamlRecursive'], ['date-fix', 'DateFixModal', 'dateFixRecursive'],
         ['chrono-merge', 'ChronoMergeModal', 'chronoMergeRecursive'],
-        ['censor', 'CensorModal', 'censorRecursive'], ['generalizer', 'GeneralizerModal', 'generalizerRecursive'],
-        ['concatonizer', 'ConcatonizerModal', 'concatonizerRecursive'], ['wisdom', 'WisdomModal', 'wisdomRecursive'],
+        ['censor', 'CensorModal', 'censorRecursive'],
+        ['concatonizer', 'ConcatonizerModal', 'concatonizerRecursive'],
     ];
     for (const [name, cls, key] of cases) {
         const ModalClass = load(`src/ui/${name}-modal.ts`)[cls];
@@ -170,26 +170,28 @@ test('recursive dialog defaults are off and saved opt-ins reach every configurab
         assert.equal(new ModalClass(app, { ...plugin.settings, [key]: true }, folder).recursive, true, name);
     }
     const { SummarizerModal } = load('src/ui/summarizer-modal.ts');
-    assert.equal(new SummarizerModal(app, plugin.settings, async () => {}, folder).recursive, false);
-    assert.equal(new SummarizerModal(app, { ...plugin.settings, summarizerRecursive: true }, async () => {}, folder).recursive, true);
+    assert.equal(new SummarizerModal(app, plugin.settings, folder).recursive, false);
+    assert.equal(new SummarizerModal(app, { ...plugin.settings, summarizerRecursive: true }, folder).recursive, true);
     const { DeduplicationModal } = load('src/ui/deduplication-modal.ts');
     assert.equal(new DeduplicationModal(app, folder).recursive, false);
     assert.equal(new DeduplicationModal(app, folder, true).recursive, true);
-    for (const [name, cls, args] of [['smart-move', 'SmartMoveModal', [app, folder]], ['categorizer', 'CategorizerModal', [app, plugin.settings, folder]], ['rating', 'RatingModal', [app, plugin.settings, async () => {}, folder]]]) {
+    for (const [name, cls, args] of [['smart-move', 'SmartMoveModal', [app, folder]], ['categorizer', 'CategorizerModal', [app, plugin.settings, folder]], ['rating', 'RatingModal', [app, plugin.settings, folder]]]) {
         assert.equal(new (load(`src/ui/${name}-modal.ts`)[cls])(...args).recursive, false, name);
     }
 });
 
-test('distill offers generalize and wisdom without censor; each launches the selected tool', async () => {
-    const { plugin, app } = await fixture(); const folder = new TFolder('notes');
-    const { DistillModal } = load('src/ui/distill-modal.ts');
-    const modal = new DistillModal(app, plugin.settings, folder); modal.display();
-    const dropdown = modal.contentEl.settings.find(setting => setting.name === 'Select tool').controls[0];
-    assert.deepEqual(Object.keys(dropdown.options).sort(), ['generalize', 'wisdom']);
-    assert.equal(dropdown.value, 'generalize');
-    const button = modal.contentEl.settings.at(-1).controls[0];
-    button.click(); assert.equal(opened.at(-1).constructor.name, 'GeneralizerModal');
-    dropdown.change('wisdom'); button.click(); assert.equal(opened.at(-1).constructor.name, 'WisdomModal');
+test('distill uses one dialog and keeps copy-only independent of AI', async () => {
+    const {plugin, app} = await fixture({recursiveDefaultsVersion:1,generalizerRecursive:true, wisdomPrompt:'Keep this prompt'});
+    const {DistillModal} = load('src/ui/distill-modal.ts');
+    const modal = new DistillModal(app, plugin.settings, new TFolder('notes')); modal.display();
+    const action = () => modal.contentEl.settings.find(setting => setting.name === 'Action').controls[0];
+    assert.deepEqual(Object.keys(action().options).sort(), ['copy','generalize','wisdom']);
+    assert.equal(plugin.settings.generalizerWisdomPrompt,'Keep this prompt');
+    assert.equal(modal.options.recursive,true);
+    action().change('wisdom');
+    assert.equal(modal.options.suffix,'_wisdom');
+    action().change('copy');
+    assert.ok(!modal.contentEl.settings.some(s => s.name === 'AI connection'));
 });
 
 test('starting a summary reveals the right pane and closes setup without waiting for the batch', async () => {
@@ -272,11 +274,9 @@ test('Unsloth provider reaches all AI tool dialogs and shared model selection', 
     const { plugin, app } = await fixture({ aiProvider: 'unsloth', openaiBaseUrl: 'http://localhost:8888/v1', openaiApiKey: 'test-key' });
     const folder = new TFolder('notes');
     for (const [file, cls, args, access] of [
-        ['summarizer', 'SummarizerModal', [app, plugin.settings, async () => {}, folder, async () => true], modal => modal.ollama],
-        ['wisdom', 'WisdomModal', [app, plugin.settings, folder], modal => modal.ollama],
-        ['rating', 'RatingModal', [app, plugin.settings, async () => {}, folder], modal => modal.ollama],
+        ['rating', 'RatingModal', [app, plugin.settings, folder], modal => modal.ollama],
         ['categorizer', 'CategorizerModal', [app, plugin.settings, folder], modal => modal.service.ollama],
-        ['generalizer', 'GeneralizerModal', [app, plugin.settings, folder], modal => modal.service.ollama],
+        ['distill', 'DistillModal', [app, plugin.settings, folder], modal => modal.service.ollama],
     ]) {
         const modal = new (load(`src/ui/${file}-modal.ts`)[cls])(...args);
         assert.equal(access(modal).constructor.name, 'OpenAICompatibleService', file);
@@ -285,7 +285,21 @@ test('Unsloth provider reaches all AI tool dialogs and shared model selection', 
     const key = plugin.tab.containerEl.settings.find(setting => setting.name === 'API key').controls[0];
     assert.equal(key.inputEl.type, 'password');
     await plugin.tab.setSharedModel('example/model:quant');
-    for (const name of ['summarizerModel', 'wisdomModel', 'ratingModel', 'categorizerModel', 'generalizerModel']) assert.equal(plugin.settings[name], 'example/model:quant');
+    Object.assign(plugin.settings,{censorModel:'stale',ratingModel:'old',categorizerModel:'stale'});
+    Object.assign(plugin.editor.settings,{provider:'ollama',base:'stale',model:'stale'});
+    assert.equal(plugin.editor.runSettings().model, 'example/model:quant');
+    assert.equal(plugin.editor.runSettings().provider, 'unsloth');
+    assert.equal(plugin.editor.runSettings().base, 'http://localhost:8888/v1');
+    for (const [file, cls, args, get] of [
+        ['summarizer', 'SummarizerModal', [folder,async()=>true], m=>m.selectedModel],
+        ['categorizer','CategorizerModal',[folder],m=>m.model],
+        ['rating','RatingModal',[folder],m=>m.model],
+        ['censor','CensorModal',[folder],m=>m.model],
+        ['distill','DistillModal',[folder],m=>m.service.settings.summarizerModel]
+    ]) {
+        const modal = new (load('src/ui/'+file+'-modal.ts')[cls])(app,plugin.settings,...args);
+        assert.equal(get(modal),'example/model:quant',file);
+    }
 });
 
 test('disable-thinking default is visible, saved, and preserved on reload', async () => {
@@ -310,7 +324,7 @@ test('optional short summary defaults off, persists in settings, and supports a 
     const reloaded = await fixture(plugin.saved); assert.equal(reloaded.plugin.settings.summarizerAddShortSummary, true);
     const target = new TFolder('notes'); app.vault.getAbstractFileByPath = () => target;
     let request;
-    const modal = new (load('src/ui/summarizer-modal.ts').SummarizerModal)(app, plugin.settings, async () => {}, target, async value => { request = value; return true; });
+    const modal = new (load('src/ui/summarizer-modal.ts').SummarizerModal)(app, plugin.settings, target, async value => { request = value; return true; });
     modal.display();
     const toggle = modal.contentEl.settings.find(setting => setting.name === 'Add short summary').controls[0];
     modal.contentEl.settings.find(setting => setting.name === 'Short summary maximum words').controls[0].change('17');
@@ -333,7 +347,7 @@ test('one-shot hides multi-stage prompts and title controls, retaining them when
     await plugin.tab.containerEl.settings.find(setting => setting.name === 'Default summary mode').controls[0].change('multi-stage');
     assert.ok(names().includes('Prompt 1 (general summary)')); assert.ok(names().includes('Generate titles in multi-stage mode'));
     assert.equal(plugin.settings.summarizerPrompt2, original);
-    const modal = new (load('src/ui/summarizer-modal.ts').SummarizerModal)(app, plugin.settings, async () => {}, new TFolder('notes'), async () => true);
+    const modal = new (load('src/ui/summarizer-modal.ts').SummarizerModal)(app, plugin.settings, new TFolder('notes'), async () => true);
     modal.display(); assert.ok(modal.contentEl.settings.some(setting => setting.name === 'Generate title for untitled'));
     modal.contentEl.settings.find(setting => setting.name === 'Summary mode').controls[0].change('one-shot');
     assert.ok(!modal.contentEl.settings.some(setting => setting.name === 'Generate title for untitled'));
@@ -349,7 +363,7 @@ test('word limits persist, invalid input cannot start, and batch overrides reach
     await main.change('75'); await short.change('15'); await main.change('0');
     const reloaded = await fixture(plugin.saved); assert.equal(reloaded.plugin.settings.summarizerMainMaxWords, 75); assert.equal(reloaded.plugin.settings.summarizerShortMaxWords, 15);
     const target = new TFolder('notes'); app.vault.getAbstractFileByPath = () => target; let request;
-    const modal = new (load('src/ui/summarizer-modal.ts').SummarizerModal)(app, plugin.settings, async () => {}, target, async value => { request = value; return true; });
+    const modal = new (load('src/ui/summarizer-modal.ts').SummarizerModal)(app, plugin.settings, target, async value => { request = value; return true; });
     modal.display(); const input = modal.contentEl.settings.find(setting => setting.name === 'Main summary maximum words').controls[0];
     input.change('1.5'); await modal.contentEl.settings.at(-1).controls[0].click(); assert.equal(request, undefined);
     input.change('25'); await modal.contentEl.settings.at(-1).controls[0].click();
@@ -404,4 +418,75 @@ test('YAML apply remembers batch options after reload, cancel and single-note us
     await new Promise(resolve => setImmediate(resolve));
     assert.deepEqual(data.tags, ['original']);
     assert.equal(next.plugin.saved.yamlRecursive, true);
+});
+
+test('release boots with only Obsidian on mobile, captures partial memories and avoids overwrites', async () => {
+    const code = require('node:fs').readFileSync(path.join(__dirname,'..','main.js'),'utf8');
+    const module = {exports:{}};
+    const files = new Map([['Memories', new TFolder('Memories')]]);
+    const app = {vault:{
+        configDir: '.obsidian',
+        getAbstractFileByPath:p=>files.get(p),
+        create:async (p,body)=>{assert.ok(!files.has(p)); files.set(p,body);return new TFile(p);},
+        createBinary:async (p,body)=>{assert.ok(body.byteLength); files.set(p,body);}
+    }, workspace:{on(){},getLeaf:()=>null}};
+    const allowed = {...obsidian,Platform:{isMobile:true,isDesktop:false},requestUrl:()=>{throw Error('Unexpected network request');}};
+    vm.runInNewContext(code,{module,exports:module.exports,console,URL,navigator:{},TextEncoder,TextDecoder,window:{},
+        require:id=>{assert.equal(id,'obsidian');return allowed;}});
+    const wizard = new module.exports.default(app);
+    await wizard.onload();
+    assert.deepEqual(wizard.commands.map(c=>c.id),['capture-visual-memory','inspect-image-metadata']);
+    assert.equal(wizard.views.length,0);
+    assert.equal(wizard.ribbons[0][0],'camera');
+    for(const type of ['text','audio','photo']) {
+        wizard.commands[0].callback();
+        const capture=opened.at(-1);
+        capture.modalEl={isConnected:true};
+        await capture.onOpen();
+        assert.ok(capture.recordBtnEl.disabled);
+        capture.transcriptAreaEl.value='A sample memory';
+        capture.transcriptAreaEl.oninput();
+        assert.equal(capture.saveBtnEl.disabled,false);
+        capture.objectTitle=type;
+        if(type==='audio') capture.recordedAudio={extension:'m4a',arrayBuffer:new ArrayBuffer(12)};
+        if(type==='photo') capture.capturedImage={extension:'webp',arrayBuffer:new ArrayBuffer(12)};
+        await capture.saveBtnEl.onclick();
+        assert.equal(capture.closed,true);
+        capture.modalEl.isConnected=false;
+        const note=[...files].find(([name])=>name.endsWith('_'+type+'.md'))[1];
+        assert.match(note,/A sample memory/);
+        assert.equal(note.includes('.m4a]]'),type==='audio');
+        assert.equal(note.includes('.webp]]'),type==='photo');
+    }
+    assert.equal(files.size,6);
+    wizard.onunload();
+});
+
+test('the desktop About page ends with the support link',async()=>{
+    const {plugin}=await fixture();
+    plugin.tab.render();
+    const last=plugin.tab.containerEl.children.at(-1);
+    assert.equal(last.tag,'a');assert.equal(last.text,'Buy me a coffee');
+});
+
+test('editor sends the shared model and auth to the shared server instead of legacy overrides', async t => {
+    const http = require('node:http');
+    const seen = [];
+    const server = http.createServer(async (req,res) => {
+        const parts = [];
+        for await (const chunk of req) parts.push(chunk);
+        seen.push([req.url,req.headers.authorization,JSON.parse(Buffer.concat(parts).toString()).model]);
+        res.end(JSON.stringify({choices:[{message:{content:'Edited'},finish_reason:'stop'}]}));
+    });
+    await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+    t.after(()=>server.close());
+    const {plugin} = await fixture({aiProvider:'unsloth', openaiBaseUrl:'http://127.0.0.1:'+server.address().port+'/v1',
+        openaiApiKey:'fixture-key',summarizerModel:'shared-one'});
+    Object.assign(plugin.editor.settings,{model:'unused', provider:'ollama',base:'http://127.0.0.1:1'});
+    const generate = () => plugin.editor.connect(plugin.editor.runSettings()).generate('Edit','Example',120);
+    await generate();
+    await plugin.tab.setSharedModel('shared-two');
+    await generate();
+    assert.deepEqual(seen, ['shared-one','shared-two'].map(id=>['/v1/chat/completions','Bearer fixture-key',id]));
+    assert.ok(!JSON.stringify(plugin.editor.settings).includes('fixture-key'));
 });

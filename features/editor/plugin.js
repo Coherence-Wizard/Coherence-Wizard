@@ -1,9 +1,9 @@
-const {Plugin, PluginSettingTab, ItemView, Modal, Notice, Setting, SecretComponent, TFolder, MarkdownView} = require('obsidian');
+const {ItemView, Modal, Notice, Setting, TFolder, MarkdownView} = require('obsidian');
 const {diffWordsWithSpace} = require('diff');
 const {DEFAULT_PROMPT, DEFAULT_SPELLINGS, budget, editNote} = require('./edit');
-const {PROVIDERS, client} = require('./provider');
+const {client} = require('./provider');
 const VIEW = 'coherence-local-note-editor-review';
-const DEFAULTS = {provider:'ollama', base:PROVIDERS.ollama.base, model:'', secret:'', prompt:DEFAULT_PROMPT, protectedSpellings:DEFAULT_SPELLINGS, preserveDashes:true, context:8192, output:2048, temperature:0.15, topP:0.9, recursive:false, disableThinking:true};
+const DEFAULTS = {prompt:DEFAULT_PROMPT, protectedSpellings:DEFAULT_SPELLINGS, preserveDashes:true, context:8192, output:2048, temperature:0.15, topP:0.9, recursive:false, disableThinking:true};
 const names = {review:'Review', unchanged:'Unchanged', accepted:'Applied', skipped:'Dismissed', error:'Failed', conflict:'Changed since review', saving:'Saving'};
 function button(parent, label, action, cls) {
   const b = parent.createEl('button', {text:label, cls});
@@ -48,17 +48,21 @@ class LocalNoteEditor extends require('../storage').FeatureStorage {
     await this.app.workspace.revealLeaf(leaf);
     return leaf;
   }
+  // Snapshot the shared connection for each run. Never save its credentials in the editor file.
+  runSettings() {
+    const ai = this.host.settings;
+    const provider = ai.aiProvider === 'openai-compatible' ? 'compatible' : ai.aiProvider;
+    return {...this.settings, provider, base:provider === 'ollama' ? ai.ollamaUrl : ai.openaiBaseUrl, model:ai.summarizerModel};
+  }
   connect(settings) {
-    const key = settings.secret && this.app.secretStorage.getSecret(settings.secret);
-    if (settings.secret && !key) throw Error('The selected API key is missing in Obsidian Secret storage.');
-    return client(settings, key);
+    return client(settings, settings.provider === 'ollama' ? '' : this.host.settings.openaiApiKey.trim());
   }
   async start(folder) {
     await this.show();
     if (this.run || this.unloader || this.bulk) throw Error('Wait for the current operation to finish.');
     if (this.rows.some(r => r.state === 'review' || r.state === 'saving')) throw Error('Apply or dismiss the pending proposals before starting another folder.');
-    const settings = {...this.settings};
-    if (!settings.model.trim()) throw Error('Choose a model in Settings → Coherence Wizard → Local Note Editor first.');
+    const settings = this.runSettings();
+    if (!settings.model.trim()) throw Error('Choose a model in Settings → Coherence Wizard → AI connection first.');
     if (!settings.prompt.trim()) throw Error('Enter an editing prompt in settings.');
     budget(settings);
     const api = this.connect(settings);
@@ -66,7 +70,7 @@ class LocalNoteEditor extends require('../storage').FeatureStorage {
     this.rows = []; this.total = files.length; this.folder = folder.path || this.app.vault.getName();
     this.phase = files.length ? 'Editing' : 'No Markdown notes'; this.detail = ''; this.unloadStatus = '';
     if (!files.length) { this.redraw(); return; }
-    this.last = settings;
+    this.last = {model:settings.model, unload:api.unload};
     const run = this.run = new AbortController();
     this.redraw();
     try {
@@ -99,11 +103,12 @@ class LocalNoteEditor extends require('../storage').FeatureStorage {
   async unloadModel() {
     if (this.unloader) return;
     this.stop();
-    const settings = this.last || {...this.settings};
+    const settings = this.last;
+    if (!settings) return;
     const ctrl = this.unloader = new AbortController();
     this.unloadStatus = 'Unloading ' + settings.model + '…'; this.redraw();
     try {
-      await this.connect(settings).unload(ctrl.signal);
+      await settings.unload(ctrl.signal);
       this.unloadStatus = 'Unloaded ' + settings.model;
     } catch (e) { this.unloadStatus = e.message; }
     finally { this.unloader = null; this.redraw(); }
@@ -263,37 +268,8 @@ class Options {
     root.empty(); root.addClass('lne-settings');
     const save = () => p.saveData(s);
     const field = (name, desc) => new Setting(root).setName(name).setDesc(desc);
-    field('Provider','Each provider has its own connection settings.').addDropdown(d => {
-      for (const [id,v] of Object.entries(PROVIDERS)) d.addOption(id,v.name);
-      d.setValue(s.provider).onChange(async id => {
-        s.profiles ??= {};
-        s.profiles[s.provider] = {base:s.base, model:s.model, secret:s.secret};
-        Object.assign(s,{provider:id,base:PROVIDERS[id].base,model:'',secret:''},s.profiles[id]);
-        this.models = null; await save(); this.display();
-      });
-    });
-    field('API base URL','Note text is sent to this address. Use the Ollama server root or the OpenAI-compatible API base (usually ending in /v1).')
-      .addText(t => t.setValue(s.base).onChange(v => {s.base = v.trim(); this.models = null; return save();}));
-    const auth = field('API key','Optional. Select a key from Obsidian Secret storage for this endpoint.');
-    new SecretComponent(this.app, auth.controlEl).setValue(s.secret).onChange(id => {s.secret = id || ''; return save();});
-    const model = field('Model','Use the exact served model ID, including any quantization suffix.');
-    model.addText(t => t.setValue(s.model).setPlaceholder('Model ID').onChange(v => {s.model=v.trim(); return save();}));
-    model.addButton(b => b.setButtonText('Fetch models').onClick(async () => {
-      const provider = s.provider, base = s.base;
-      b.setDisabled(true).setButtonText('Fetching…');
-      try {
-        const models = await p.connect(s).models(AbortSignal.timeout(20000));
-        if (provider !== s.provider || base !== s.base) return;
-        this.models = models;
-        if (!models.length) new Notice('The server returned an empty model list.');
-        this.display();
-      } catch (e) { new Notice(e.message,8000); }
-      finally { b.setDisabled(false).setButtonText('Fetch models'); }
-    }));
-    if (this.models?.length) field('Available models','Select a model to use for the next batch.').addDropdown(d => {
-      d.addOption('','Choose a model…'); for (const id of this.models) d.addOption(id,id);
-      d.setValue(this.models.includes(s.model) ? s.model : '').onChange(async id => {if (id) {s.model=id; await save(); this.display();}});
-    });
+    const ai = p.runSettings();
+    field('AI connection', (ai.model || 'Choose a model') + ' · ' + ai.base + '. Edit the shared model and server in AI connection. Note text goes to this server.');
     field('Editing prompt','Applied separately to every note or chunk.').addTextArea(t => {
       t.inputEl.rows = 5; t.setValue(s.prompt).onChange(v => {s.prompt=v; return save();});
     });
@@ -316,7 +292,7 @@ class Options {
     number('Maximum output','Token ceiling per chunk. Input space is reserved for the prompt and the rewritten text.','output',64,262144,1);
     number('Temperature','Lower values favor consistent copyedits.','temperature',0,2,0.01);
     number('Top P','Probability mass used for token sampling.','topP',0.01,1,0.01);
-    if (['ollama','unsloth'].includes(s.provider)) field('Disable thinking','Request direct answers on models that support this option. Turn off if your server rejects it.').addToggle(t => t.setValue(s.disableThinking).onChange(v => {s.disableThinking=v; return save();}));
+    if (['ollama','unsloth'].includes(p.host.settings.aiProvider)) field('Disable thinking','Request direct answers on models that support this option. Turn off if your server rejects it.').addToggle(t => t.setValue(s.disableThinking).onChange(v => {s.disableThinking=v; return save();}));
     field('Include subfolders','Include Markdown notes in folders beneath the one you right-click.').addToggle(t => t.setValue(s.recursive).onChange(v => {s.recursive=v; return save();}));
   }
 }

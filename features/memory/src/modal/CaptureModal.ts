@@ -1,4 +1,4 @@
-import { App, Modal, Notice } from "obsidian";
+import { App, Modal, Notice, Platform } from "obsidian";
 import type VisualMemoryCapturePlugin from "../main";
 import { CameraService, CapturedImage } from "../services/CameraService";
 import { AudioRecorder, RecordedAudio } from "../services/AudioRecorder";
@@ -50,7 +50,7 @@ export class CaptureModal extends Modal {
     const headerEl = contentEl.createDiv({ cls: "vmc-header" });
     headerEl.createEl("h2", { text: "Visual Memory Capture" });
     headerEl.createEl("p", {
-      text: "Snap an object's photo, record its spoken story, and link them in an Obsidian note.",
+      text: "Take or choose a photo, record or attach audio, or type a memory. You can save without AI.",
       cls: "vmc-subtitle",
     });
 
@@ -100,6 +100,7 @@ export class CaptureModal extends Modal {
     this.renderAiSection();
     this.renderSaveSection();
 
+    if (Platform.isMobile) return; // Mobile pickers require a direct tap.
     // Trigger camera immediately for the next object!
     setTimeout(async () => {
       const result = await CameraService.capturePhoto();
@@ -132,10 +133,14 @@ export class CaptureModal extends Modal {
         text: "📷 Take Photo of Object",
       });
 
-      snapBtn.onclick = async () => {
+      const choosePhoto = async (useCamera: boolean) => {
         snapBtn.disabled = true;
-        snapBtn.setText("Opening Camera...");
-        const result = await CameraService.capturePhoto();
+        snapBtn.setText("Opening…");
+        const result = await CameraService.capturePhoto(useCamera);
+        if (!this.modalEl.isConnected) {
+          if (result) URL.revokeObjectURL(result.previewUrl);
+          return;
+        }
         snapBtn.disabled = false;
         snapBtn.setText("📷 Take Photo of Object");
 
@@ -152,6 +157,8 @@ export class CaptureModal extends Modal {
           }
         }
       };
+      snapBtn.onclick = () => choosePhoto(true);
+      snapContainer.createEl("button", {text: "Choose photo", cls: "vmc-large-btn"}).onclick = () => choosePhoto(false);
     } else {
       const previewContainer = this.photoSectionEl.createDiv({ cls: "vmc-photo-preview-box" });
       const img = previewContainer.createEl("img", { cls: "vmc-preview-img" });
@@ -229,6 +236,36 @@ export class CaptureModal extends Modal {
       }
     };
 
+    if (Platform.isMobile) {
+      const fileInput = controlsRow.createEl("input", {type: "file"});
+      fileInput.accept = "audio/*";
+      fileInput.hidden = true;
+      const pick = controlsRow.createEl("button", {text: "Choose audio"});
+      pick.onclick = () => { if (!this.audioRecorder.isRecording) fileInput.click(); };
+      fileInput.onchange = async () => {
+        const file = fileInput.files?.[0];
+        if (!file || this.audioRecorder.isRecording) return;
+        const extension = file.name.split(".").pop()?.toLowerCase() || "";
+        if (!/^(m4a|mp3|wav|webm|ogg|opus|aac|mp4|flac|caf|3gp)$/.test(extension) || !file.size) {
+          new Notice("Choose a supported recording such as M4A, MP3 or WAV.");
+          return;
+        }
+        try {
+          const arrayBuffer = await file.arrayBuffer();
+          if (!this.modalEl.isConnected) return;
+          if (this.recordedAudio) URL.revokeObjectURL(this.recordedAudio.previewUrl);
+          this.recordedAudio = {blob: file, mimeType: file.type, durationSeconds: 0, extension, arrayBuffer, previewUrl: URL.createObjectURL(file)};
+          this.renderAudioSection();
+          this.renderAiSection();
+          this.renderSaveSection();
+        } catch { new Notice("Could not read the recording."); }
+      };
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+        this.recordBtnEl.disabled = true;
+        this.recordBtnEl.setText("Recording unavailable");
+      }
+    }
+
     if (this.recordedAudio) {
       const playerRow = container.createDiv({ cls: "vmc-audio-player-row" });
       const audioEl = playerRow.createEl("audio", { cls: "vmc-audio-player" });
@@ -247,7 +284,12 @@ export class CaptureModal extends Modal {
 
   private async startAudioRecording() {
     try {
+      if (!this.modalEl.isConnected || this.audioRecorder.isRecording) return;
+      if (this.recordBtnEl) this.recordBtnEl.disabled = true;
       await this.audioRecorder.start();
+      if (!this.modalEl.isConnected) { this.audioRecorder.cancel(); return; }
+      if (this.recordBtnEl) this.recordBtnEl.disabled = false;
+      this.updateSaveState();
 
       if (this.recordBtnEl) {
         this.recordBtnEl.addClass("recording");
@@ -269,6 +311,9 @@ export class CaptureModal extends Modal {
         );
       }
     } catch (err) {
+      this.audioRecorder.cancel();
+      if (this.recordBtnEl) this.recordBtnEl.disabled = false;
+      this.updateSaveState();
       new Notice(`Failed to start microphone: ${(err as Error).message}`, 6000);
     }
   }
@@ -287,7 +332,9 @@ export class CaptureModal extends Modal {
         }
       }
 
-      this.recordedAudio = await this.audioRecorder.stop();
+      const recording = await this.audioRecorder.stop();
+      if (this.recordedAudio) URL.revokeObjectURL(this.recordedAudio.previewUrl);
+      this.recordedAudio = recording;
 
       if (this.visualizerBarEl) {
         this.visualizerBarEl.style.width = "0%";
@@ -297,6 +344,8 @@ export class CaptureModal extends Modal {
       this.renderAiSection();
       this.renderSaveSection();
 
+      // On mobile, only send recorded audio when the user taps Transcribe.
+      if (Platform.isMobile) return;
       const provider = this.plugin.settings.activeProvider || "gemini";
       if (provider === "native" || provider === "ollama") {
         if (this.transcriptText) {
@@ -385,6 +434,7 @@ export class CaptureModal extends Modal {
     this.transcriptAreaEl.value = this.transcriptText;
     this.transcriptAreaEl.oninput = () => {
       this.transcriptText = this.transcriptAreaEl!.value;
+      this.updateSaveState();
     };
 
     // Quick API Key Input if active provider needs one and it's empty
@@ -457,6 +507,7 @@ export class CaptureModal extends Modal {
     this.summaryAreaEl.value = this.summaryText;
     this.summaryAreaEl.oninput = () => {
       this.summaryText = this.summaryAreaEl!.value;
+      this.updateSaveState();
     };
   }
 
@@ -589,9 +640,7 @@ export class CaptureModal extends Modal {
       text: "➕ Save & Start New",
     });
 
-    const canSave = !!this.capturedImage || !!this.recordedAudio;
-    this.saveBtnEl.disabled = !canSave;
-    this.saveAndNewBtnEl.disabled = !canSave;
+    this.updateSaveState();
 
     this.saveBtnEl.onclick = async () => {
       await this.saveToVault(targetFolder, false);
@@ -602,12 +651,15 @@ export class CaptureModal extends Modal {
     };
   }
 
-  private async saveToVault(targetFolder: string, startNew: boolean = false) {
-    if (!this.capturedImage && !this.recordedAudio) {
-      new Notice("Please capture a photo or record audio first.");
-      return;
-    }
+  private updateSaveState() {
+    const enabled = !this.audioRecorder.isRecording && !!(this.capturedImage || this.recordedAudio || this.transcriptText.trim() || this.summaryText.trim());
+    if (this.saveBtnEl) this.saveBtnEl.disabled = !enabled;
+    if (this.saveAndNewBtnEl) this.saveAndNewBtnEl.disabled = !enabled;
+    return enabled;
+  }
 
+  private async saveToVault(targetFolder: string, startNew: boolean = false) {
+    if (!this.updateSaveState()) return;
     try {
       if (this.saveBtnEl) {
         this.saveBtnEl.disabled = true;
@@ -636,11 +688,11 @@ export class CaptureModal extends Modal {
         objectTitle: this.objectTitle,
         image: { arrayBuffer: imageBuffer, extension: imageExt },
         audio: { arrayBuffer: audioBuffer, extension: audioExt },
-        summary: this.summaryText || (this.transcriptText ? "No summary generated." : ""),
-        transcript: this.transcriptText || "No transcript recorded.",
+        summary: this.summaryText,
+        transcript: this.transcriptText,
       });
 
-      new Notice(`Saved visual memory: ${baseName}`, 5000);
+      new Notice(`Saved visual memory: ${result.notePath}`, 5000);
 
       if (startNew) {
         this.resetForNewCapture();

@@ -67,13 +67,22 @@ export class VaultWriter {
     const cleanFolder = normalizePath(folderPath.trim());
     const folderPrefix = cleanFolder && cleanFolder !== "." ? `${cleanFolder}/` : "";
 
-    const imageFileName = `${baseFileName}.${image.extension || "jpg"}`;
-    const audioFileName = `${baseFileName}.${audio.extension || "m4a"}`;
-    const noteFileName = `${baseFileName}.md`;
-
-    const imagePath = normalizePath(`${folderPrefix}${imageFileName}`);
-    const audioPath = normalizePath(`${folderPrefix}${audioFileName}`);
-    const notePath = normalizePath(`${folderPrefix}${noteFileName}`);
+    const hasImage = image.arrayBuffer.byteLength > 0;
+    const hasAudio = audio.arrayBuffer.byteLength > 0;
+    const makePaths = (name: string) => ({
+      imageFileName: hasImage ? name + "." + (image.extension || "jpg") : "",
+      audioFileName: hasAudio ? name + "." + (audio.extension || "m4a") : "",
+      notePath: normalizePath(folderPrefix + name + ".md"),
+    });
+    let paths = makePaths(baseFileName);
+    let counter = 1;
+    while (app.vault.getAbstractFileByPath(paths.notePath) ||
+      [paths.imageFileName, paths.audioFileName].some(filename => filename && app.vault.getAbstractFileByPath(normalizePath(folderPrefix + filename)))) {
+      paths = makePaths(baseFileName + "-" + ++counter);
+    }
+    const {imageFileName, audioFileName, notePath} = paths;
+    const imagePath = hasImage ? normalizePath(folderPrefix + imageFileName) : "";
+    const audioPath = hasAudio ? normalizePath(folderPrefix + audioFileName) : "";
 
     // Build simple date for note and metadata
     const now = new Date();
@@ -96,19 +105,8 @@ export class VaultWriter {
       );
     }
 
-    // Write image file
-    const existingImage = app.vault.getAbstractFileByPath(imagePath);
-    if (existingImage) {
-      await app.vault.delete(existingImage);
-    }
-    await app.vault.createBinary(imagePath, finalImageBuffer);
-
-    // Write audio file
-    const existingAudio = app.vault.getAbstractFileByPath(audioPath);
-    if (existingAudio) {
-      await app.vault.delete(existingAudio);
-    }
-    await app.vault.createBinary(audioPath, audio.arrayBuffer);
+    if (hasImage) await app.vault.createBinary(imagePath, finalImageBuffer);
+    if (hasAudio) await app.vault.createBinary(audioPath, audio.arrayBuffer);
 
     // Build Markdown note
     const frontmatter =
@@ -124,14 +122,7 @@ export class VaultWriter {
       transcript
     );
 
-    const existingNote = app.vault.getAbstractFileByPath(notePath);
-    let noteFile: TFile;
-    if (existingNote instanceof TFile) {
-      await app.vault.modify(existingNote, noteContent);
-      noteFile = existingNote;
-    } else {
-      noteFile = await app.vault.create(notePath, noteContent);
-    }
+    const noteFile = await app.vault.create(notePath, noteContent);
 
     return {
       noteFile,

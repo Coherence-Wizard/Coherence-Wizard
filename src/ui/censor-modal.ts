@@ -3,7 +3,7 @@ import { CensorService } from '../modules/censor';
 import { libraryPaths, loadLibrary } from '../modules/dictionary';
 import { localRewrite } from '../modules/local-censor';
 import { CoherenceSettings } from '../types';
-import { modelPicker } from './model-picker';
+
 
 export class CensorModal extends Modal {
     private service: CensorService;
@@ -23,7 +23,7 @@ export class CensorModal extends Modal {
         this.selectedDictionaryName = settings.censorActiveDictionary;
         this.dictionaryText = this.dictionary?.content ?? '';
         this.recursive = settings.censorRecursive;
-        this.model = settings.censorModel || settings.summarizerModel;
+        this.model = settings.summarizerModel;
         this.prompt = settings.censorPrompt;
     }
 
@@ -48,7 +48,7 @@ export class CensorModal extends Modal {
 
         if (this.direction === 'ai') {
             root.createEl('p', {text: 'Uses the local server in AI connection without a dictionary. Choose a model that runs on this computer. Copies are saved as numbered notes in Censored without original filenames or frontmatter. Review for missed details before sharing.'});
-            modelPicker(root, this.settings, 'Local rewrite model', this.model, value => { this.model = value; }, true);
+            new Setting(root).setName('AI connection').setDesc(this.model || 'Choose a local model in AI connection.');
             new Setting(root).setName('Rewrite prompt').setDesc('Changes here apply to this run. Edit the default in the plugin settings.')
                 .addTextArea(t => {
                     t.inputEl.rows = 8;

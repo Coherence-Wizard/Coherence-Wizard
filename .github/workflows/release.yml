@@ -37,4 +37,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
-        run: gh release create "$RELEASE_TAG" main.js manifest.json styles.css "coherence-wizard-${RELEASE_TAG}.zip" --title "Coherence Wizard $RELEASE_TAG" --notes "Merge notes by tags and sort by name or property. Use Markdown dictionaries in Categorize and Censor, refresh available models, or make separate copies with a local AI rewrite. Ratings now live under Categorize and wisdom extraction under Distill. Book Print includes a merge reminder. Parse and Copy has been removed. Requires Obsidian desktop 1.14.4 or later."
+        run: gh release create "$RELEASE_TAG" main.js manifest.json styles.css "coherence-wizard-${RELEASE_TAG}.zip" --title "Coherence Wizard $RELEASE_TAG" --notes "Memory Capture now runs on mobile and desktop. Desktop editing, summarization, categorization, rating, AI censoring and Distill use one AI connection. Distill combines generalization, wisdom extraction and copy-only in one dialog. Added a support link to About. Requires Obsidian 1.14.4 or later."

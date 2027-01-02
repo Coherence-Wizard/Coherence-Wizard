@@ -1,5 +1,4 @@
-import { request as httpRequest } from 'http';
-import { request as httpsRequest } from 'https';
+import { requestFor } from './desktop-request';
 
 export class OpenAICompatibleService {
     constructor(private baseUrl: string, private apiKey = '', private unsloth = false) { }
@@ -19,7 +18,7 @@ export class OpenAICompatibleService {
                 headers['Content-Length'] = Buffer.byteLength(payload);
             }
             // No redirects: credentials stay on the explicitly configured server.
-            const request = (url.protocol === 'https:' ? httpsRequest : httpRequest)(url, {
+            const request = requestFor(url)(url, {
                 method: body ? 'POST' : 'GET', headers, signal,
             }, response => {
                 let text = '';

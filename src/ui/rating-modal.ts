@@ -1,4 +1,4 @@
-import { App, Modal, Setting, Notice, TextComponent, ToggleComponent, DropdownComponent, TFile, TFolder } from 'obsidian';
+import { App, Modal, Setting, Notice, TextComponent, ToggleComponent, TFile, TFolder } from 'obsidian';
 import { RatingService } from '../modules/rating';
 import { AIService, createAIService } from '../modules/ai-service';
 import { CoherenceSettings } from '../../main';
@@ -12,34 +12,18 @@ export class RatingModal extends Modal {
     params: string;
 
     ollama: AIService;
-    models: string[] = [];
-    saveSettings: (key: string, value: unknown) => Promise<void>;
 
-    constructor(app: App, settings: CoherenceSettings, saveSettings: (key: string, value: unknown) => Promise<void>, target?: TFile | TFolder) {
+    constructor(app: App, settings: CoherenceSettings, target?: TFile | TFolder) {
         super(app);
         this.ollama = createAIService(settings);
         this.service = new RatingService(app, this.ollama);
-        this.saveSettings = saveSettings;
         this.target = target || app.workspace.getActiveFile();
-        this.model = settings.ratingModel || 'llama3.1';
+        this.model = settings.summarizerModel;
         this.params = settings.ratingParams || 'coherence, profundity';
         this.skipExisting = settings.ratingSkipIfRated ?? true;
     }
 
-    async onOpen() {
-        const { contentEl } = this;
-        contentEl.empty();
-        new Setting(contentEl).setName('Automatic rating').setHeading();
-        contentEl.createEl('p', { text: 'Loading models...' });
-
-        try {
-            this.models = await this.ollama.listModels();
-        } catch {
-            contentEl.createEl('p', { text: 'Failed to load models. Is your AI server running?', cls: 'error-text' });
-        }
-
-        this.display();
-    }
+    onOpen() { this.display(); }
 
     display() {
         const { contentEl } = this;
@@ -54,20 +38,7 @@ export class RatingModal extends Modal {
             return;
         }
 
-        new Setting(contentEl)
-            .setName('Model')
-            .addDropdown((drop: DropdownComponent) => {
-                drop.addOption('', 'Select a model');
-                this.models.forEach(m => {drop.addOption(m, m)});
-                if (!this.models.includes(this.model)) {
-                    drop.addOption(this.model, this.model);
-                }
-                drop.setValue(this.model);
-                drop.onChange(async (value: string) => {
-                    this.model = value;
-                    await this.saveSettings('ratingModel', value);
-                });
-            });
+        new Setting(contentEl).setName('AI connection').setDesc(this.model || 'Choose a model in AI connection.');
 
         new Setting(contentEl)
             .setName('Quality parameters')

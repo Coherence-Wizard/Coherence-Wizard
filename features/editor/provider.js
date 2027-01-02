@@ -33,7 +33,8 @@ function request(url, payload, key, signal) {
         try { value = JSON.parse(body); } catch { /* Some servers return plain text errors. */ }
         if (res.statusCode < 200 || res.statusCode >= 300 || value?.error) {
           const detail = value?.error?.message || value?.error || value?.detail || body;
-          const msg = 'HTTP ' + res.statusCode + ' · ' + String(typeof detail === 'object' ? JSON.stringify(detail) : detail).slice(0, 500);
+          const description = String(typeof detail === 'object' ? JSON.stringify(detail) : detail);
+          const msg = 'HTTP ' + res.statusCode + ' · ' + (key ? description.split(key).join('[redacted]') : description).slice(0, 500);
           const overflow = res.statusCode === 413 || /context.{0,30}(exceed|length|too (?:long|large)|overflow|limit)|exceed.{0,30}context|prompt.{0,20}too (?:long|large)|n_ctx|input.{0,25}too long/i.test(msg);
           reject(overflow ? new SizeError(msg) : Error(msg));
         } else if (value === undefined) reject(Error('The server returned invalid JSON. Check the API base URL.'));

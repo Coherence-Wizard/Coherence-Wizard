@@ -11,12 +11,12 @@ export class CameraService {
    * Prompts the user to take a photo using the device camera (or select an image).
    * capture="environment" opens the native Android rear camera directly.
    */
-  static async capturePhoto(): Promise<CapturedImage | null> {
+  static async capturePhoto(useCamera = true): Promise<CapturedImage | null> {
     return new Promise((resolve) => {
       const input = document.createElement("input");
       input.type = "file";
       input.accept = "image/*";
-      input.setAttribute("capture", "environment");
+      if (useCamera) input.setAttribute("capture", "environment");
       input.style.display = "none";
 
       const cleanup = () => {
@@ -25,6 +25,7 @@ export class CameraService {
         }
       };
 
+      input.oncancel = () => { cleanup(); resolve(null); };
       input.onchange = async () => {
         const file = input.files && input.files[0];
         cleanup();
@@ -55,7 +56,7 @@ export class CameraService {
         () => {
           setTimeout(() => {
             if (!input.files || input.files.length === 0) {
-              cleanup();
+              cleanup(); resolve(null);
             }
           }, 1500);
         },
@@ -69,7 +70,7 @@ export class CameraService {
 
   private static getExtension(filename: string, mimeType: string): string {
     const dotIndex = filename.lastIndexOf(".");
-    if (dotIndex !== -1 && dotIndex < filename.length - 1) {
+    if (dotIndex !== -1 && /^(jpe?g|png|gif|webp|avif|heic|heif|bmp)$/i.test(filename.slice(dotIndex + 1))) {
       return filename.slice(dotIndex + 1).toLowerCase();
     }
     if (mimeType.includes("png")) return "png";

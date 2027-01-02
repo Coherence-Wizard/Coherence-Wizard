@@ -10,6 +10,7 @@ class TFile {
 }
 class MarkdownView {}
 const obsidian = {
+    Platform: {isDesktop:true},
     TFile, TFolder, MarkdownView, normalizePath: p => p.replace(/^\/+/, ''),
     parseYaml: text => JSON.parse(text), stringifyYaml: value => JSON.stringify(value) + '\n',
     requestUrl: () => { throw new Error('Cancellable jobs must not use the non-abortable transport'); },

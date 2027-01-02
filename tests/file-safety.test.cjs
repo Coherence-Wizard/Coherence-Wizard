@@ -8,7 +8,7 @@ class TFolder { constructor(path) { this.path = path; this.name = path.split('/'
 function load(name) {
  const code = buildSync({ entryPoints: [path.join(__dirname, `../src/modules/${name}.ts`)], bundle: true, write: false, platform: 'node', format: 'cjs', external: ['obsidian'] }).outputFiles[0].text;
  const exports = {};
- const context = { URL, AbortController, Buffer, module: { exports }, exports, require: id => { if (id === 'http' || id === 'https') return require(id); assert.equal(id, 'obsidian'); return { TFile, TFolder,
+ const context = { URL, AbortController, Buffer, module: { exports }, exports, require: id => { if (id === 'http' || id === 'https') return require(id); assert.equal(id, 'obsidian'); return { Platform:{isDesktop:true}, TFile, TFolder,
  getAllTags: cache => [...(cache.tags || []), ...(cache.frontmatter?.tags || [])],
  getFrontMatterInfo: text => ({contentStart: text.match(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/)?.[0].length || 0}),
  normalizePath: p => p.replace(/^\/+|\/+$/g, ''), Notice: class {} }; } };
@@ -53,14 +53,14 @@ test('smart move leaves nested folders untouched by default and includes them on
  }
 });
 
-test('wisdom processes immediate notes by default and nested notes only on opt-in', async () => {
+test('distill processes immediate notes by default and nested notes only on opt-in', async () => {
  for (const recursive of [undefined, true]) {
   const f = fixture(); const top = f.add(f.source, 'top.md');
   const nested = new TFolder('source/nested'); f.source.children.push(nested); f.entries.set(nested.path, nested);
   const deep = f.add(nested, 'deep.md'); const processed = [];
-  const service = new (load('wisdom').WisdomService)(f.app.vault, {});
+  const service = new (load('distill').DistillService)(f.app, {});
   service.processFile = async file => { processed.push(file.path); return 'Created'; };
-  const result = await service.processFolder('source', 'example-model', 'safe', '', recursive);
+  const result = await service.run(f.source, {mode:'copy', suffix:'_safe', recursive});
   assert.deepEqual(processed, recursive ? [top.path, deep.path] : [top.path]);
   assert.equal(result.processed, recursive ? 2 : 1);
  }
@@ -143,4 +143,18 @@ test('local rewrite rejects remote endpoints and cloud models, removes metadata 
  assert.equal(request.system,'custom instructions');assert.equal(request.model,'local-model');
  assert.equal(request.prompt,'Example took a walk.');
  assert.deepEqual(writes,[['source/Censored/Rewrite 2.md','A person took a walk.\n']]);
+});
+
+test('distill runs shared wisdom prompt, generalize and copy on the same output path rules', async()=>{
+ const f=fixture(), file=f.add(f.source,'test.md'), calls=[],writes=[];
+ f.app.vault.adapter={exists:async p=>p.endsWith('Generalized') || writes.some(w=>w.path===p)};
+ f.app.vault.read=async()=>'---\nyear: 2026\n---\nMy original body';
+ f.app.vault.create=async(path,text)=>writes.push({path,text});
+ const service=new (load('distill').DistillService)(f.app,{summarizerModel:'shared',generalizerWisdomPrompt:'Wisdom {text}',generalizerPrompt:'General {text}'});
+ service.ollama.generate=async (model,prompt)=>{calls.push([model,prompt]);return 'Result';};
+ for(const mode of ['wisdom','generalize','copy'])await service.run(file,{mode,suffix:'_output',output:'folder'});
+ assert.deepEqual(calls,[['shared','Wisdom My original body'],['shared','General My original body']]);
+ assert.equal(writes.length,3);
+ assert.equal(writes[2].path,'source/Generalized/test_output-3.md');
+ assert.equal(writes[2].text,await f.app.vault.read(file));
 });

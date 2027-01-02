@@ -1,5 +1,5 @@
 import { App, TFile, TFolder } from 'obsidian';
-import * as crypto from 'crypto';
+import { Platform } from 'obsidian';
 
 export interface DuplicateGroup {
     hash: string;
@@ -92,9 +92,14 @@ export class DeduplicationService {
     }
 
     private calculateHash(content: ArrayBuffer): string {
-        const hash = crypto.createHash('md5');
-        hash.update(Buffer.from(content));
-        return hash.digest('hex');
+        if (Platform.isDesktop) {
+            // eslint-disable-next-line @typescript-eslint/no-require-imports -- Keep synchronous Node imports inside the desktop guard.
+            const crypto = require('crypto') as typeof import('crypto');
+            const hash = crypto.createHash('md5');
+            hash.update(Buffer.from(content));
+            return hash.digest('hex');
+        }
+        throw new Error('Duplicate detection requires desktop.');
     }
 
     async deleteFile(file: TFile): Promise<void> {

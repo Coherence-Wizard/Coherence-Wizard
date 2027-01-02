@@ -34,7 +34,6 @@ export interface CoherenceSettings extends AIConnectionSettings {
     summarizerPrompt4Enabled: boolean;
 
     // Automatic Rating
-    ratingModel: string;
     ratingParams: string;
     ratingSkipIfRated: boolean;
 
@@ -44,7 +43,6 @@ export interface CoherenceSettings extends AIConnectionSettings {
     yamlRecursive: boolean;
 
     // Categorizer
-    categorizerModel: string;
     categorizerDictionaries: Dictionary[];
     categorizerActiveDictionary: string;
     categorizerApplyAsTag: boolean;
@@ -68,7 +66,6 @@ export interface CoherenceSettings extends AIConnectionSettings {
 
 
     // Generalizer
-    generalizerModel: string;
     generalizerPrompt: string;
     generalizerSystemPrompt: string;
     generalizerWisdomPrompt: string;
@@ -80,15 +77,13 @@ export interface CoherenceSettings extends AIConnectionSettings {
     generalizerIntermediatePrompt: string;
     generalizerRecursive: boolean;
 
-    // Wisdom
-    wisdomRecursive: boolean;
-    wisdomModel: string;
-    wisdomMode: 'generalized' | 'safe';
-    wisdomPrompt: string;
+    distillMode: 'generalize' | 'wisdom' | 'copy';
+    // Read only when upgrading from separate wisdom settings.
+    wisdomMode?: 'generalized' | 'safe';
+    wisdomPrompt?: string;
 
     // Censor
     censorDictionaries: Dictionary[];
-    censorModel: string;
     censorPrompt: string;
     censorActiveDictionary: string;
     censorReplacementChar: string;

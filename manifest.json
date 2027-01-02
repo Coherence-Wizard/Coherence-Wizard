@@ -1,10 +1,10 @@
 {
   "id": "coherence-wizard",
   "name": "Coherence Wizard",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "minAppVersion": "1.14.4",
-  "description": "Organize and edit notes, capture memories, and create books. Printing and shipping are paid services.",
+  "description": "Capture memories on mobile and desktop. Organize, edit and print notes on desktop. Printing and shipping are paid services.",
   "author": "Coherence Wizard",
   "authorUrl": "https://github.com/Coherence-Wizard",
-  "isDesktopOnly": true
+  "isDesktopOnly": false
 }

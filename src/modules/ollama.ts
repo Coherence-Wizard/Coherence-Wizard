@@ -1,6 +1,5 @@
 import { requestUrl } from 'obsidian';
-import { request as httpRequest } from 'http';
-import { request as httpsRequest } from 'https';
+import { requestFor } from './desktop-request';
 
 export class OllamaService {
     constructor(private baseUrl: string) { }
@@ -71,7 +70,7 @@ export class OllamaService {
                 return;
             }
             const payload = JSON.stringify(body);
-            const request = (url.protocol === 'https:' ? httpsRequest : httpRequest)(url, {
+            const request = requestFor(url)(url, {
                 method: 'POST', signal,
                 headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) },
             }, response => {

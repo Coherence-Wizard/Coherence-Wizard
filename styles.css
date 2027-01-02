@@ -772,3 +772,10 @@
 .lne-settings .setting-item:has(textarea) { flex-direction: column; align-items: stretch; gap: var(--size-4-2); }
 .lne-settings textarea { width: 100%; resize: vertical; }
 .book-merge-tip { margin: 0 0 12px; font-size: var(--font-ui-small); color: var(--text-muted); flex: 0 0 auto; }
+
+.is-mobile .vmc-modal-container { max-width: 100%; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+.is-mobile .vmc-modal-container > * { flex-shrink: 0; }
+.is-mobile .vmc-modal-container :is(.vmc-action-row, .vmc-audio-controls, .vmc-section-title-row, .vmc-field-label-row, .vmc-snap-container, .vmc-audio-player-row) { flex-wrap: wrap; gap: 8px; }
+.is-mobile .vmc-modal-container button { min-height: 44px; max-width: 100%; white-space: normal; height: auto; }
+.is-mobile .vmc-modal-container :is(input,textarea,select) { font-size: 16px; max-width: 100%; }
+.is-mobile .vmc-modal-container :is(.vmc-audio-player,.vmc-folder-badge) { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
