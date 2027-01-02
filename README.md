@@ -1,6 +1,64 @@
 # Coherence Wizard
 
-Organize, summarize, split, merge, and refine notes in Obsidian. Coherence Wizard combines bulk file tools with optional AI processing through Ollama, Unsloth, and OpenAI-compatible servers.
+## Coherence Wizard Features
+
+Before we get into the setup, let me show you a few things you can do with the plugin.
+
+On desktop, right-click a note or folder and choose **Coherence Wizard**. The menu shows the tools you can use on that selection. On your phone or tablet, you can use **Memory Capture** from the camera icon or the command palette.
+
+### Book Printing
+
+Turn a Markdown document into a printed book and have it shipped to your door. If your chapters are scattered across smaller notes, use **Merge** to put them in order first. Then open **Book Print** to lay out the cover, preview the pages and export a PDF. Printing and shipping are paid services.
+
+### Memory Capture
+
+Take a picture and tell the story behind it. Turn on **Immediate voice recording after photo** and your phone can start recording as soon as you take the picture. When you save, the Markdown note brings the picture, recording, transcript and summary together.
+
+I especially like this for preserving stories from the elders in our lives. A picture of an old pocket watch tells you what it looked like. Hearing someone explain who carried it and how it came into the family gives you a story to go with it.
+
+For a local workflow, select **Native / On-Device**. With compatible speech recognition, you can transcribe as you speak. Tap **Summarize** to generate the summary on your device. If the story needs to stay private, check that your phone’s speech recognition works offline. You can also type the story, use keyboard dictation or save the recording without a transcript.
+
+### Local Note Editor
+
+Use local AI to lightly copyedit a folder of notes, correct spelling and clean up formatting. Review the proposed changes in the sidebar and decide which ones to keep.
+
+### Date Fix
+
+Convert dates in a batch of filenames to ISO format. For example, `20221212` becomes `2022-12-12`. I use this when I import files from voice recorders that put the date in the filename as one long string of numbers.
+
+### Merge
+
+Combine all the notes in a folder into one note, merge notes created around the same time or bring together notes that share a tag. Match one tag, any of several tags or all of them, including subtags. Preview the order alphabetically or by a property such as `date`. You can also find duplicates and decide which ones to delete.
+
+### Atomization
+
+Break a long note into smaller, atomic notes. Choose where to split it using headings, dates or a divider such as `---` on a line by itself.
+
+### YAML Templating
+
+Apply the same set of YAML properties to a whole folder of notes at once. Add `tags` to the list, apply the template and it’ll be there the next time you open it.
+
+### Summarizing
+
+Use a local AI model to add a short summary to the properties of a single note or a whole batch of notes. I like being able to scan those summaries in a Bases view without opening each note.
+
+### Categorizing
+
+Give the local model a dictionary of your categories and what each one means. It can use those definitions to tag notes, add backlinks or move notes into folders for each category. I use this to sort voice transcripts into dreams and non-dreams.
+
+You can also choose **Categorize → Auto rate** to rate the writing quality of a batch of notes using criteria you choose.
+
+### Censor
+
+Choose which words or names to cover with black blocks or replace with aliases. To reverse the censoring, choose **Reverse aliases**. This restores the first name listed for each alias in your dictionary. Black blocks can’t be reversed. I find this helpful when preparing material for public review or deciding what to share with a cloud model.
+
+You can also have local AI rewrite a copy to remove sensitive details. Read it over before sharing, since a model can miss identifying information.
+
+### Distill
+
+Use local AI to pull the insights out of a personal journal entry and remove identifying details from the prose. That gives you a starting point for a blog post. Choose **Generalize** to rewrite the story or **Extract wisdom** to focus on the lessons. **Copy only** makes a copy without using AI.
+
+Distill keeps the original properties and can include a link back to the source. Check those along with the text before publishing.
 
 ## Install
 
@@ -16,65 +74,39 @@ For manual installation:
 
 Back up your vault and try the tools on copied notes before running bulk operations.
 
-## Version 0.2.0
-
-**Mobile Memory Capture** — Enable Coherence Wizard in your mobile vault and run **Capture memory** from the command palette or tap the camera ribbon. You can also open it from the file menu or plugin settings. Take or choose a photo, record narration, choose an existing audio file, or type directly in the transcript. Save any combination without an AI account. The default folder is Memories. Camera, microphone, speech recognition and file format support depend on your device and permissions. On mobile, tap Transcribe to send recorded audio to your configured transcription service. Memory Capture keeps its own provider settings. A phone’s localhost address points to the phone itself.
-
-**One AI connection** — Choose the provider and model once under **Settings → Coherence Wizard → AI connection**. Local Note Editor, Summarize, Categorize, ratings, AI Censor and Distill use that model. The previous shared model ID is retained. Tool-specific model overrides are ignored. Censor’s AI mode still requires a local endpoint. Check the destination before starting a batch.
-
-**Distill** — Choose Generalize, Extract wisdom or Copy only in a single dialog. Set the default action and edit prompts under Distill. Copy only makes no AI requests. Output keeps the original frontmatter, and you can include a source link. Review personal details before sharing.
-
-## Tools
-
-**Preparing a book** — Right-click a folder and choose **Coherence Wizard → Merge → Combine notes**. Filter by one tag, any listed tag, or all listed tags. Both inline and frontmatter tags count. With subtags enabled, `#writing` also matches `#writing/ideas`. Sort by name or a property such as `date` or `chapter`, then use **Preview order**. Missing values come last. Combine creates a new Markdown note and keeps all sources. Use **Book Print** on that note.
-
-**Categorize** now includes rating settings. The shared model list loads in **AI connection** and **Refresh models** checks the server again. Choose **Categorize → Auto rate** to score notes. **Distill → Extract wisdom** offers rewriting or copying. Parse and Copy has been removed.
-
-**Markdown dictionaries** — In Categorize or Censor settings, select a dictionary and use **Choose note**. Put one category per line, optionally followed by a semicolon and description, such as `Travel; journeys and destinations`. For Censor use one mapping per line, such as `Name, Variant = Alias`. Headings, blank lines and frontmatter are skipped. Linked notes are validated on selection and reread before each run. Use **Use typed entries** to switch back. Category labels and descriptions go to the configured AI provider.
-
-**Local AI rewrite** — Choose a local model in AI connection and edit the default prompt in Censor settings. From **Censor / alias** select **Local AI rewrite**. It sends note bodies to a loopback endpoint and writes numbered copies in a Censored folder. Use a server and model that run locally without forwarding data. Check the output before sharing. AI can miss identifiers or alter meaning.
-
-## Integrated tools
-
-- **Book Print** opens a Markdown note as a 6 × 9 book. Use the book ribbon or the Coherence Wizard submenu to preview, edit covers and export PDFs. The resume command opens your latest saved project. To import projects before creating any, disable standalone Book Print and use Settings → Coherence Wizard → Book Print → Import earlier data.
-- **Memory Capture** opens from the camera ribbon or the submenu. Capture a photo and narration, review the transcript and save a linked note in your chosen folder. Use the image metadata command to inspect embedded text.
-- **Local Note Editor** opens from a folder’s Coherence Wizard submenu. Select a provider and model in AI connection first. Review proposed changes in the sidebar before applying them. The review queue is temporary.
-- **Apply YAML template** remembers the applied field order, filename date option and folder recursion. Canceling leaves the previous choices intact. New `tags` fields start as empty lists. Existing tag values are preserved.
-
-Each feature has a tab in Settings → Coherence Wizard. Disable the corresponding standalone plugins to avoid duplicate controls.
-
 ## Get started
 
 Open **Settings → Coherence Wizard** to configure the tools. Use the command palette or the **Coherence Wizard** submenu in a note, folder, or editor’s right-click menu to open a tool. Review each dialog's options before running it.
 
-Configure **Settings → Coherence Wizard → AI connection**. The available providers include the following.
+**One AI connection** — Choose the provider and model once under **Settings → Coherence Wizard → AI connection**. Local Note Editor, Summarize, Categorize, ratings, AI Censor and Distill use that model. Censor’s AI mode still requires a local endpoint. Check the destination before starting a batch.
 
 - **Ollama:** run [Ollama](https://ollama.com/) with a downloaded model. The default URL is `http://localhost:11434`.
 - **Unsloth · OpenAI compatible:** start Unsloth, enter its API base URL (normally `http://127.0.0.1:8888/v1`) and API key, then click **Refresh models** and select an exact model ID. This preset supports Unsloth’s model-unload endpoint.
 - **OpenAI compatible:** enter a server’s API base URL including its prefix (usually `/v1`), plus an API key if required. The plugin uses `/models` and `/chat/completions`, with bearer authentication and cancellable summarization requests.
 
-You can enter a **Model ID** manually if model listing is unavailable. The selection applies to each shared tool on its next run. The plugin does not install servers or models. API keys are masked in settings but saved in the local plugin `data.json`, which should not be shared. File operations and short-note summary copies do not need an AI server.
+You can enter a **Model ID** manually if model listing is unavailable. The plugin does not install servers or models. API keys are masked in settings but saved in the local plugin `data.json`, which should not be shared. File operations and short-note summary copies do not need an AI server.
 
 The example dictionaries and folder names are generic. Replace them with your own categories and aliases in settings. In the censor dictionary, use `Example Name, Example Variant = Alias`.
 
-## Tools
+**Mobile Memory Capture** — Enable Coherence Wizard in your mobile vault and run **Capture memory** from the command palette or tap the camera ribbon. You can also open it from the file menu or plugin settings. Take or choose a photo, record narration, choose an existing audio file, or type directly in the transcript. Save any combination without an AI account. The default folder is Memories. Camera, microphone, speech recognition and file format support depend on your device and permissions. On mobile, tap Transcribe to send recorded audio to your configured transcription service. Memory Capture keeps its own provider settings. A phone’s localhost address points to the phone itself.
 
-- **Summarizer:** runs in the background with batch progress in the right sidebar. One-shot is the default, with multi-stage prompts still available. Cleaned bodies within the configured main word limit are copied directly (50 by default). Stop cancels the batch; Ollama and Unsloth models used by the batch unload automatically.
-- **Atomizer:** splits notes by headings, dates, or dividers.
-- **Categorizer:** adds categories as tags or backlinks, with optional moves and copies.
-- **Chrono Merge:** merges related notes, then sends source notes to the configured trash after saving the result.
-- **Combine notes:** combines files into a single document.
-- **Smart Move:** merges folder contents into a destination. Conflicting file names get a numeric suffix; existing destination files are preserved.
-- **Date Fix:** changes filenames to a configured date format.
-- **YAML Template:** applies frontmatter keys and ordering.
-- **Deduplication:** finds matching files and lets you send selected duplicates to trash.
-- **Categorize → Auto rate:** writes an AI-generated rating to frontmatter.
-- **Censor / Alias:** a separate settings tab and context-menu entry before Distill. Choose dictionary replacement, masking or a local AI rewrite.
-- **Distill:** generalize personal notes or extract wisdom using the selected AI provider; wisdom also offers copy-only mode. These tools do not guarantee anonymization; inspect their output before sharing.
+Disable any corresponding standalone plugins to avoid duplicate controls. To import earlier Book Print projects before creating a new one, disable standalone Book Print and use **Settings → Coherence Wizard → Book Print → Import earlier data**. The resume command opens your latest project.
 
-**Recursive processing is off by default for every tool.** Only immediate files in the selected folder are processed unless you enable recursion. Upgrading to 0.0.37 resets older saved recursive defaults to off once; later opt-ins are preserved. Smart Move and Distill have explicit recursive toggles. The one-click dashboard, ribbon icon, command, and settings tab have been removed; individual tools remain available.
+## Working with folders
 
-Some tools modify existing notes or previously generated output. There is no plugin-wide undo or automatic backup. Trash follows Obsidian's configured deletion preference; a failed batch can leave some operations completed.
+Subfolders are excluded by default. Turn on recursive processing to include them. Back up your notes before a batch. Some tools modify existing files and there is no plugin-wide undo.
+
+**Combine notes** keeps your source files. **Chrono merge** sends source notes to the configured trash after saving the merged output. **Smart move** moves folder contents and adds a number to conflicting filenames so existing files are preserved.
+
+## Combining notes and using dictionaries
+
+**Preparing a book** — Right-click a folder and choose **Coherence Wizard → Merge → Combine notes**. Filter by one tag, any listed tag, or all listed tags. Both inline and frontmatter tags count. With subtags enabled, `#writing` also matches `#writing/ideas`. Sort by name or a property such as `date` or `chapter`, then use **Preview order**. Missing values come last. Combine creates a new Markdown note and keeps all sources. Use **Book Print** on that note.
+
+**Markdown dictionaries** — In Categorize or Censor settings, select a dictionary and use **Choose note**. Put one category per line, optionally followed by a semicolon and description, such as `Travel; journeys and destinations`. For Censor use one mapping per line, such as `Name, Variant = Alias`. Headings, blank lines and frontmatter are skipped. Linked notes are validated on selection and reread before each run. Choose **Use typed entries** to switch back. Category labels and descriptions go to the configured AI provider.
+
+**Local AI rewrite** — Choose a local model in AI connection and edit the default prompt in Censor settings. From **Censor / alias** select **Local AI rewrite**. It sends note bodies to a loopback endpoint and writes numbered copies in a Censored folder. Use a server and model that run locally without forwarding data. Check the output before sharing. AI can miss identifiers or alter meaning.
+
+**YAML templates** remember field order, the filename date option and whether to include subfolders. Canceling leaves your last choices intact. New `tags` fields start as empty lists and existing tag values are preserved.
 
 ## Background summarization
 
