@@ -1,6 +1,7 @@
 import { App, Modal, Setting, Notice, TFile, DropdownComponent, TFolder } from 'obsidian';
 import { CategorizerService, CategorizerOptions } from '../modules/categorizer';
 import { createAIService } from '../modules/ai-service';
+import { libraryPaths, loadLibrary } from '../modules/dictionary';
 import { CoherenceSettings } from '../../main';
 
 export class CategorizerModal extends Modal {
@@ -85,7 +86,7 @@ export class CategorizerModal extends Modal {
             .setDesc('Select the category dictionary to use')
             .addDropdown((drop: DropdownComponent) => {
                 if (this.settings.categorizerDictionaries) {
-                    this.settings.categorizerDictionaries.forEach((d) => { drop.addOption(d.name, d.name); });
+                    this.settings.categorizerDictionaries.forEach((d) => { drop.addOption(d.name, d.notePath ? d.name + " · " + d.notePath : d.name); });
                 }
                 drop.setValue(this.selectedDictionary)
                     .onChange((v: string) => this.selectedDictionary = v);
@@ -164,19 +165,22 @@ export class CategorizerModal extends Modal {
 
                         // Get categories from selected dictionary
                         const dict = this.settings.categorizerDictionaries.find((d) => d.name === this.selectedDictionary);
-                        const categories = dict ? dict.content.split('\n')
-                            .map((c: string) => c.split(';')[0].trim()) // Split by ; and take first part
-                            .filter((c: string) => c.length > 0) : [];
-
-                        if (categories.length === 0) {
-                            new Notice('Selected dictionary is empty!');
+                        let entries: Map<string, string>;
+                        const excluded = libraryPaths(this.settings);
+                        try {
+                            if (this.target instanceof TFile && excluded.has(this.target.path)) throw new Error('Dictionary notes are excluded.');
+                            entries = (await loadLibrary(this.app, dict, 'categories')).categories;
+                        } catch (e) {
+                            new Notice(String(e));
+                            progressContainer.remove();
                             btn.setButtonText('Start categorizing').setDisabled(false);
                             return;
                         }
-
                         const options: CategorizerOptions = {
                             model: this.model,
-                            categories: categories,
+                            categories: [...entries.keys()],
+                            descriptions: entries,
+                            excluded,
                             maxCategories: this.maxCategories,
                             applyAsTag: this.applyAsTag,
                             applyAsBacklink: this.applyAsBacklink,

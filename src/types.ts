@@ -1,3 +1,4 @@
+import type { Dictionary } from './modules/dictionary';
 import { AIConnectionSettings } from './modules/ai-service';
 
 export interface CoherenceSettings extends AIConnectionSettings {
@@ -44,7 +45,7 @@ export interface CoherenceSettings extends AIConnectionSettings {
 
     // Categorizer
     categorizerModel: string;
-    categorizerDictionaries: { name: string; content: string }[];
+    categorizerDictionaries: Dictionary[];
     categorizerActiveDictionary: string;
     categorizerApplyAsTag: boolean;
     categorizerApplyAsBacklink: boolean;
@@ -65,9 +66,6 @@ export interface CoherenceSettings extends AIConnectionSettings {
     // Deduplication
     deduplicationRecursive: boolean;
 
-    // Parse and Copy
-    parseAndMoveTargetDir: string;
-    parseAndMoveRecursive: boolean;
 
     // Generalizer
     generalizerModel: string;
@@ -89,7 +87,9 @@ export interface CoherenceSettings extends AIConnectionSettings {
     wisdomPrompt: string;
 
     // Censor
-    censorDictionaries: { name: string; content: string }[];
+    censorDictionaries: Dictionary[];
+    censorModel: string;
+    censorPrompt: string;
     censorActiveDictionary: string;
     censorReplacementChar: string;
     censorRecursive: boolean;
@@ -108,13 +108,11 @@ export interface CoherenceSettings extends AIConnectionSettings {
     contextMenuYamlTemplate: boolean;
     contextMenuSummarize: boolean;
     contextMenuCategorize: boolean;
-    contextMenuParseAndMove: boolean;
     contextMenuCensor: boolean;
     contextMenuSmartMove: boolean;
     contextMenuDistill: boolean;
     contextMenuBook: boolean;
     contextMenuMemory: boolean;
     contextMenuEditor: boolean;
-    contextMenuRating: boolean;
 
 }

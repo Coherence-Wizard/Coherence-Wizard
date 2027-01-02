@@ -1,66 +1,74 @@
-import { TFile, Vault, normalizePath, TFolder } from 'obsidian';
+import { App, getFrontMatterInfo, getAllTags, normalizePath, TFile, TFolder } from 'obsidian';
+
+export interface MergeOptions {
+    mode: 'off' | 'one' | 'any' | 'all';
+    tags: string;
+    nested: boolean;
+    sort: 'name' | 'property';
+    property: string;
+    descending: boolean;
+}
+
+const normalizeTag = (tag: string) => tag.replace(/^#/, '').replace(/\/+$/, '').toLowerCase();
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+function sortKey(value: unknown): string {
+    if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') return '';
+    const text = String(value).trim();
+    if (/^\d{4}-\d\d-\d\d(?:[T ].*)?$/.test(text)) {
+        const time = Date.parse(text);
+        if (Number.isFinite(time)) return new Date(time).toISOString();
+    }
+    return text;
+}
 
 export class ConcatonizerService {
-    constructor(private vault: Vault) { }
+    constructor(private app: App) {}
 
-    async concatonizeFolder(folderPath: string, outputName: string, recursive: boolean, stripYaml: boolean, includeFilename: boolean): Promise<string> {
-        const files: TFile[] = [];
-        this.collectFiles(folderPath, files, recursive);
-
-        if (files.length === 0) {
-            return 'No markdown files found.';
-        }
-
-        let content = '';
-
-        // Sort files by path to have a deterministic order
-        files.sort((a, b) => a.path.localeCompare(b.path));
-
-        for (const file of files) {
-            let fileContent = await this.vault.read(file);
-
-            if (stripYaml) {
-                // Remove YAML frontmatter
-                // Regex looks for --- at start of file, followed by content, followed by ---
-                fileContent = fileContent.replace(/^---\s*[\r\n]+[\s\S]*?[\r\n]+---(\s*[\r\n]+)?/, '');
+    plan(folder: TFolder, output: string, recursive: boolean, options: MergeOptions) {
+        const name = output.trim().replace(/\.md$/i, '');
+        if (!name || /[\\/:*?"<>|]/.test(name) || /^\.+$/.test(name)) throw new Error('Enter a filename without a folder path.');
+        const path = normalizePath(`${folder.path}/${name}.md`);
+        const tags = [...new Set(options.tags.split(/[,\s]+/).map(normalizeTag).filter(Boolean))];
+        if (options.mode !== 'off' && !tags.length) throw new Error('Enter at least one tag.');
+        if (options.mode === 'one' && tags.length !== 1) throw new Error('Enter a single tag or switch to any or all.');
+        const property = options.sort === 'property' ? options.property.trim() : '';
+        if (options.sort === 'property' && !property) throw new Error('Enter a property name.');
+        const rows: { file: TFile; key: string }[] = [];
+        const collect = (dir: TFolder) => {
+            for (const file of dir.children) {
+                if (file instanceof TFolder && recursive) collect(file);
+                if (!(file instanceof TFile) || file.extension !== 'md' || file.path === path) continue;
+                const cache = this.app.metadataCache.getFileCache(file);
+                if (options.mode !== 'off') {
+                    const present = (cache ? getAllTags(cache) ?? [] : []).map(normalizeTag);
+                    const matches = (tag: string) => present.some(t => t === tag || (options.nested && t.startsWith(tag + '/')));
+                    if (!(options.mode === 'all' ? tags.every(matches) : tags.some(matches))) continue;
+                }
+                const raw: unknown = property ? cache?.frontmatter?.[property] : file.basename;
+                rows.push({file, key: property ? sortKey(raw) : file.basename});
             }
-
-            const relPath = file.path.startsWith(folderPath) ? file.path.substring(folderPath.length + 1) : file.path;
-
-            if (includeFilename) {
-                content += `\n# ${relPath}\n\n`;
-            }
-            content += fileContent;
-            content += `\n\n`;
-        }
-
-        const outputPath = normalizePath(`${folderPath}/${outputName}`);
-
-        // Check if output file exists
-        if (await this.vault.adapter.exists(outputPath)) {
-            // Overwrite or create new? Let's overwrite for now as per "Combine All MD" script usually implies
-            // But safer to modify if exists
-            const file = this.vault.getAbstractFileByPath(outputPath);
-            if (file instanceof TFile) {
-                await this.vault.modify(file, content);
-            }
-        } else {
-            await this.vault.create(outputPath, content);
-        }
-
-        return `Combined ${files.length} files into ${outputName}`;
+        };
+        collect(folder);
+        rows.sort((a,b) => Number(!a.key) - Number(!b.key)
+            || (options.descending ? -1 : 1) * (property && Number.isFinite(Number(a.key)) && Number.isFinite(Number(b.key))
+                ? Number(a.key) - Number(b.key) : collator.compare(a.key, b.key))
+            || collator.compare(a.file.basename, b.file.basename) || a.file.path.localeCompare(b.file.path));
+        return { path, rows };
     }
 
-    private collectFiles(path: string, files: TFile[], recursive: boolean) {
-        const folder = this.vault.getAbstractFileByPath(path);
-        if (folder instanceof TFolder) {
-            for (const child of folder.children) {
-                if (child instanceof TFile && child.extension === 'md') {
-                    files.push(child);
-                } else if (recursive && 'children' in child) {
-                    this.collectFiles(child.path, files, recursive);
-                }
-            }
+    async combine(folder: TFolder, output: string, recursive: boolean, stripYaml: boolean, includeFilename: boolean, options: MergeOptions) {
+        const {path, rows} = this.plan(folder, output, recursive, options);
+        if (!rows.length) throw new Error('No matching notes.');
+        if (await this.app.vault.adapter.exists(path)) throw new Error('That filename already exists. Choose another name.');
+        const sections: string[] = [];
+        for (const {file} of rows) {
+            let text = await this.app.vault.read(file);
+            if (stripYaml) text = text.slice(getFrontMatterInfo(text).contentStart);
+            const relative = folder.path === '/' ? file.path : file.path.slice(folder.path.length + 1);
+            sections.push((includeFilename ? `# ${relative}\n\n` : '') + text);
         }
+        await this.app.vault.create(path, sections.join('\n\n') + '\n');
+        return `Combined ${rows.length} notes into ${path}`;
     }
 }

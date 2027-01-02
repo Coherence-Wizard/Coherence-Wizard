@@ -32,7 +32,7 @@ export class WisdomModal extends Modal {
     async onOpen() {
         const { contentEl } = this;
         contentEl.empty();
-        new Setting(contentEl).setName('Wisdom extractor').setHeading();
+        new Setting(contentEl).setName('Distill · extract wisdom').setHeading();
         contentEl.createEl('p', { text: 'Loading models...' });
 
         try {
@@ -47,7 +47,7 @@ export class WisdomModal extends Modal {
     display() {
         const { contentEl } = this;
         contentEl.empty();
-        new Setting(contentEl).setName('Wisdom extractor').setHeading();
+        new Setting(contentEl).setName('Distill · extract wisdom').setHeading();
 
         if (this.target) {
             const type = this.target instanceof TFile ? 'File' : 'Folder';

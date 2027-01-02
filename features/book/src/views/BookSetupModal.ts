@@ -71,6 +71,7 @@ export class BookSetupModal extends Modal {
     header.createEl('h2', { text: 'Book Print · 6 × 9' });
     this.status = header.createSpan({ text: 'Preparing local PDF…' });
     this.saveStatus = header.createSpan({ text: 'Saved locally' });
+    this.contentEl.createEl('p', { cls: 'book-merge-tip', text: 'Working with short notes? Right-click their folder and choose Coherence Wizard → Merge → Combine notes to create one larger note before printing.' });
     const main = this.contentEl.createDiv({ cls: 'book-modal-main' });
     const left = main.createDiv({ cls: 'book-editor-panel' });
     const nav = left.createDiv({ cls: 'book-tabs-nav' });

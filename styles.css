@@ -771,3 +771,4 @@
 .lne-diff ins { background: rgba(var(--color-green-rgb), .20); text-decoration: underline; }
 .lne-settings .setting-item:has(textarea) { flex-direction: column; align-items: stretch; gap: var(--size-4-2); }
 .lne-settings textarea { width: 100%; resize: vertical; }
+.book-merge-tip { margin: 0 0 12px; font-size: var(--font-ui-small); color: var(--text-muted); flex: 0 0 auto; }

@@ -10,13 +10,23 @@ Install from [the Obsidian community directory](https://community.obsidian.md/pl
 
 For manual installation:
 
-1. Download `main.js`, `manifest.json`, and `styles.css` from the [latest release](https://github.com/Coherence-Wizard/Coherence-Wizard/releases/latest), or download and extract `coherence-wizard-0.0.45.zip`.
+1. Download `main.js`, `manifest.json`, and `styles.css` from the [latest release](https://github.com/Coherence-Wizard/Coherence-Wizard/releases/latest), or download and extract `coherence-wizard-0.1.0.zip`.
 2. Put those three files in `<your vault>/.obsidian/plugins/coherence-wizard/` (use your configured settings folder if it differs from `.obsidian`).
 3. Restart Obsidian, open **Settings → Community plugins**, and enable **Coherence Wizard**.
 
 Back up your vault and try the tools on copied notes before running bulk operations.
 
-## New in 0.0.45
+## Version 0.1.0
+
+**Preparing a book** — Right-click a folder and choose **Coherence Wizard → Merge → Combine notes**. Filter by one tag, any listed tag, or all listed tags. Both inline and frontmatter tags count. With subtags enabled, `#writing` also matches `#writing/ideas`. Sort by name or a property such as `date` or `chapter`, then use **Preview order**. Missing values come last. Combine creates a new Markdown note and keeps all sources. Use **Book Print** on that note.
+
+**Categorize** now includes rating settings. Its model list loads on opening and **Refresh models** checks the server again. Choose **Categorize → Auto rate** to score notes. **Distill → Extract wisdom** offers rewriting or copying. Parse and Copy has been removed.
+
+**Markdown dictionaries** — In Categorize or Censor settings, select a dictionary and use **Choose note**. Put one category per line, optionally followed by a semicolon and description, such as `Travel; journeys and destinations`. For Censor use one mapping per line, such as `Name, Variant = Alias`. Headings, blank lines and frontmatter are skipped. Linked notes are validated on selection and reread before each run. Use **Use typed entries** to switch back. Category labels and descriptions go to the configured AI provider.
+
+**Local AI rewrite** — In Censor settings, choose a local model and edit the default prompt. From **Censor / alias** select **Local AI rewrite**. It sends note bodies to a loopback endpoint and writes numbered copies in a Censored folder. Use a server and model that run locally without forwarding data. Check the output before sharing. AI can miss identifiers or alter meaning.
+
+## Integrated tools
 
 - **Book Print** opens a Markdown note as a 6 × 9 book. Use the book ribbon or the Coherence Wizard submenu to preview, edit covers and export PDFs. The resume command opens your latest saved project. To import projects before creating any, disable standalone Book Print and use Settings → Coherence Wizard → Book Print → Import earlier data.
 - **Memory Capture** opens from the camera ribbon or the submenu. Capture a photo and narration, review the transcript and save a linked note in your chosen folder. Use the image metadata command to inspect embedded text.
@@ -37,23 +47,21 @@ Configure **Settings → Coherence Wizard → AI connection**. This connection i
 
 You can enter a **Model ID** manually if model listing is unavailable. Shared model selection updates all AI tools; individual tool tabs can override it. The plugin does not install servers or models. API keys are masked in settings but saved in the local plugin `data.json`, which should not be shared. File operations and short-note summary copies do not need an AI server.
 
-The example dictionaries and folder names are generic. Replace them with your own categories and aliases in settings. In Parse and Copy, enter lines such as `Work: #work` or `Ideas: #ideas` and select a destination folder. In the censor dictionary, use `Example Name, Example Variant = Alias`.
+The example dictionaries and folder names are generic. Replace them with your own categories and aliases in settings. In the censor dictionary, use `Example Name, Example Variant = Alias`.
 
 ## Tools
 
 - **Summarizer:** runs in the background with batch progress in the right sidebar. One-shot is the default, with multi-stage prompts still available. Cleaned bodies within the configured main word limit are copied directly (50 by default). Stop cancels the batch; Ollama and Unsloth models used by the batch unload automatically.
-- **Wisdom and Generalizer:** create rewritten notes using the selected AI provider.
 - **Atomizer:** splits notes by headings, dates, or dividers.
 - **Categorizer:** adds categories as tags or backlinks, with optional moves and copies.
 - **Chrono Merge:** merges related notes, then sends source notes to the configured trash after saving the result.
-- **Concatonizer:** combines files into a single document.
-- **Parse and Copy:** copies matching content into category folders; repeated runs can append content again.
+- **Combine notes:** combines files into a single document.
 - **Smart Move:** merges folder contents into a destination. Conflicting file names get a numeric suffix; existing destination files are preserved.
 - **Date Fix:** changes filenames to a configured date format.
 - **YAML Template:** applies frontmatter keys and ordering.
 - **Deduplication:** finds matching files and lets you send selected duplicates to trash.
-- **Rating:** writes an AI-generated rating to frontmatter.
-- **Censor / Alias:** a separate settings tab and context-menu entry before Distill. Replace dictionary terms with aliases or masking without AI.
+- **Categorize → Auto rate:** writes an AI-generated rating to frontmatter.
+- **Censor / Alias:** a separate settings tab and context-menu entry before Distill. Choose dictionary replacement, masking or a local AI rewrite.
 - **Distill:** generalize personal notes or extract wisdom using the selected AI provider; wisdom also offers copy-only mode. These tools do not guarantee anonymization; inspect their output before sharing.
 
 **Recursive processing is off by default for every tool.** Only immediate files in the selected folder are processed unless you enable recursion. Upgrading to 0.0.37 resets older saved recursive defaults to off once; later opt-ins are preserved. Smart Move and Wisdom now have explicit recursive toggles. The one-click dashboard, ribbon icon, command, and settings tab have been removed; individual tools remain available.

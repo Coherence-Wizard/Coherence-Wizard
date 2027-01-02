@@ -4,6 +4,8 @@ import { AIService } from './ai-service';
 export interface CategorizerOptions {
     model: string;
     categories: string[];
+    descriptions?: Map<string, string>;
+    excluded?: Set<string>;
     maxCategories: number;
     applyAsTag: boolean;
     applyAsBacklink: boolean;
@@ -16,6 +18,7 @@ export class CategorizerService {
 
     async categorizeFile(file: TFile, options: CategorizerOptions): Promise<string[]> {
         try {
+            if (options.excluded?.has(file.path)) return [];
             // Check for skip mode first
             if (options.tagHandlingMode === 'skip') {
                 const cache = this.app.metadataCache.getFileCache(file);
@@ -26,7 +29,7 @@ export class CategorizerService {
             }
 
             const content = await this.app.vault.read(file);
-            const assignedCategories = await this.getCategoriesFromAI(content, options.model, options.categories, options.maxCategories);
+            const assignedCategories = await this.getCategoriesFromAI(content, options.model, options.categories, options.maxCategories, options.descriptions);
 
             if (assignedCategories.length > 0) {
                 await this.processFile(file, assignedCategories, options);
@@ -191,8 +194,9 @@ export class CategorizerService {
         recursive: boolean,
         onProgress?: (processed: number, total: number, currentFile: string) => void
     ): Promise<{ processed: number, categorized: number, errors: number }> {
-        const files: TFile[] = [];
-        this.collectFiles(folderPath, files, recursive);
+        const candidates: TFile[] = [];
+        this.collectFiles(folderPath, candidates, recursive);
+        const files = candidates.filter(f => !options.excluded?.has(f.path));
 
         let processed = 0;
         let categorized = 0;
@@ -237,11 +241,11 @@ export class CategorizerService {
         }
     }
 
-    private async getCategoriesFromAI(text: string, model: string, categories: string[], maxCategories: number): Promise<string[]> {
-        const categoriesList = categories.join("\n- ");
+    private async getCategoriesFromAI(text: string, model: string, categories: string[], maxCategories: number, descriptions?: Map<string,string>): Promise<string[]> {
+        const categoriesList = categories.map(c => descriptions?.get(c) ? c + "; " + descriptions.get(c) : c).join("\n- ");
         const systemPrompt = `You are a strict classifier.
 Select up to ${maxCategories} categories from the provided list that best fit the note.
-Return JSON only, matching the given schema.
+Use the names before semicolons as labels. Return JSON only, matching the given schema.
 
 Categories:
 - ${categoriesList}

@@ -33,7 +33,7 @@ class Control {
     onClick(fn) { this.click = fn; return this; }
 }
 class Setting {
-    constructor(el) { this.controls = []; el.settings.push(this); }
+    constructor(el) { this.controlEl = new Element(); this.controls = []; el.settings.push(this); }
     setName(name) { this.name = name; return this; }
     setDesc(desc) { this.description = desc; return this; }
     setHeading() { this.heading = true; return this; }
@@ -73,13 +73,13 @@ class Plugin {
 }
 class ItemView { constructor(leaf) { this.leaf = leaf; this.contentEl = new Element(); } }
 class PluginSettingTab { constructor(app) { this.app = app; this.containerEl = new Element(); } }
-const obsidian = { ItemView, Plugin, PluginSettingTab, Modal, Setting, Menu, TFile, TFolder, Notice: class {}, normalizePath: p => p, requestUrl: async () => ({ json: { models: [] } }) };
+const obsidian = { FuzzySuggestModal: Modal, ItemView, Plugin, PluginSettingTab, Modal, Setting, Menu, TFile, TFolder, Notice: class {}, normalizePath: p => p, requestUrl: async () => ({ json: { models: [] } }) };
 const cache = new Map();
 function load(file) {
     if (!cache.has(file)) {
         const code = buildSync({ entryPoints: [path.join(__dirname, '..', file)], bundle: true, write: false, platform: 'node', format: 'cjs', external: ['obsidian','electron','@electron/remote'] }).outputFiles[0].text;
         const exports = {};
-        const context = { module: { exports }, exports, console, AbortController, Buffer, TextEncoder, TextDecoder, structuredClone, setTimeout, clearTimeout, createFragment: () => new Element(), require: id => id === 'obsidian' ? obsidian : id.includes('electron') ? {} : require(id) };
+        const context = { module: { exports }, exports, console, URL, AbortController, Buffer, TextEncoder, TextDecoder, structuredClone, setTimeout, clearTimeout, createFragment: () => new Element(), require: id => id === 'obsidian' ? obsidian : id.includes('electron') ? {} : require(id) };
         vm.runInNewContext(code, context); cache.set(file, context.module.exports);
     }
     return cache.get(file);
@@ -102,6 +102,7 @@ test('editor, file, and folder menus use one submenu; censor precedes distill', 
         assert.equal(titles.includes('Book Print'), target instanceof TFile);
         assert.equal(titles.includes('Local Note Editor'), target instanceof TFolder);
         assert.ok(titles.includes('Memory Capture'));
+        assert.ok(!titles.includes('Rating') && !titles.includes('Parse and copy'));
         for (const item of items.filter(i => !['Book Print','Local Note Editor','Memory Capture'].includes(i.title))) { item.click(); const modal = opened.at(-1); assert.ok(Object.values(modal).includes(target), item.title + ' must retain its target'); }
     }
     const editorMenu = new Menu(); handlers['editor-menu'](editorMenu, {}, { file: new TFile('note.md') });
@@ -114,7 +115,7 @@ test('editor, file, and folder menus use one submenu; censor precedes distill', 
 test('upgrade resets recursive settings once, preserving dictionaries and subsequent opt-ins', async () => {
     const { plugin } = await fixture();
     const recursiveKeys = Object.keys(plugin.settings).filter(key => key.endsWith('Recursive'));
-    assert.ok(recursiveKeys.length >= 10);
+    assert.ok(recursiveKeys.length >= 9);
     for (const key of recursiveKeys) assert.equal(plugin.settings[key], false, key);
     const old = { ...plugin.settings, recursiveDefaultsVersion: undefined, censorDictionaries: [{ name: 'Personal', content: 'Example = Alias' }] };
     for (const key of recursiveKeys) old[key] = true;
@@ -139,7 +140,10 @@ test('all settings tabs render; censor is separate and before distill', async ()
     const tabs = tab.containerEl.children[0].children.map(el => el.text);
     assert.equal(tabs[tabs.indexOf('Distill') - 1], 'Censor');
     assert.ok(!tabs.includes('Coherence wizard'));
-    for (const activeTab of ['about', 'connection', 'contextmenu', 'datefix', 'merge', 'atomizer', 'yaml', 'summarizer', 'categorizer', 'parsemove', 'censor', 'distill', 'rating']) {
+    assert.ok(!tabs.includes('Rating') && !tabs.includes('Parse & Copy'));
+    tab.activeTab = 'categorizer'; tab.render();
+    assert.ok(tab.containerEl.settings.some(s => s.name === 'Automatic rating'));
+    for (const activeTab of ['about', 'connection', 'contextmenu', 'datefix', 'merge', 'atomizer', 'yaml', 'summarizer', 'categorizer', 'censor', 'distill']) {
         tab.activeTab = activeTab; tab.render();
         assert.ok(!tab.containerEl.children.some(el => el.text.includes('Error rendering')), activeTab);
         assert.ok(tab.containerEl.children.some(el => el.tag === 'p' || el.children.length > 0), activeTab);
@@ -156,7 +160,7 @@ test('recursive dialog defaults are off and saved opt-ins reach every configurab
     const { plugin, app } = await fixture(); const folder = new TFolder('notes');
     const cases = [
         ['yaml-template', 'YamlTemplateModal', 'yamlRecursive'], ['date-fix', 'DateFixModal', 'dateFixRecursive'],
-        ['chrono-merge', 'ChronoMergeModal', 'chronoMergeRecursive'], ['parse-and-move', 'ParseAndMoveModal', 'parseAndMoveRecursive'],
+        ['chrono-merge', 'ChronoMergeModal', 'chronoMergeRecursive'],
         ['censor', 'CensorModal', 'censorRecursive'], ['generalizer', 'GeneralizerModal', 'generalizerRecursive'],
         ['concatonizer', 'ConcatonizerModal', 'concatonizerRecursive'], ['wisdom', 'WisdomModal', 'wisdomRecursive'],
     ];

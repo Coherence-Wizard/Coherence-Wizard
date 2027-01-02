@@ -5,7 +5,7 @@ import { DeduplicationModal } from './deduplication-modal';
 import { CoherenceSettings } from '../types';
 
 export class MergeModal extends Modal {
-    private mode: 'chrono' | 'concat' | 'dedup' = 'chrono';
+    private mode: 'chrono' | 'concat' | 'dedup' = 'concat';
 
     constructor(app: App, private settings: CoherenceSettings, private fileOrFolder?: TFile | TFolder) {
         super(app);
@@ -30,7 +30,7 @@ export class MergeModal extends Modal {
             .setDesc('Choose the merge strategy to use.')
             .addDropdown(drop => drop
                 .addOption('chrono', 'Chrono merge (time-based)')
-                .addOption('concat', 'Combine (append files)')
+                .addOption('concat', 'Combine notes (tags and sorting)')
                 .addOption('dedup', 'Find duplicates')
                 .setValue(this.mode)
                 .onChange((value: string) => {

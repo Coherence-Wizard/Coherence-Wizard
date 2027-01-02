@@ -8,7 +8,10 @@ class TFolder { constructor(path) { this.path = path; this.name = path.split('/'
 function load(name) {
  const code = buildSync({ entryPoints: [path.join(__dirname, `../src/modules/${name}.ts`)], bundle: true, write: false, platform: 'node', format: 'cjs', external: ['obsidian'] }).outputFiles[0].text;
  const exports = {};
- const context = { module: { exports }, exports, require: id => { if (id === 'http' || id === 'https') return require(id); assert.equal(id, 'obsidian'); return { TFile, TFolder, normalizePath: p => p.replace(/^\/+|\/+$/g, ''), Notice: class {} }; } };
+ const context = { URL, AbortController, Buffer, module: { exports }, exports, require: id => { if (id === 'http' || id === 'https') return require(id); assert.equal(id, 'obsidian'); return { TFile, TFolder,
+ getAllTags: cache => [...(cache.tags || []), ...(cache.frontmatter?.tags || [])],
+ getFrontMatterInfo: text => ({contentStart: text.match(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/)?.[0].length || 0}),
+ normalizePath: p => p.replace(/^\/+|\/+$/g, ''), Notice: class {} }; } };
  vm.runInNewContext(code, context);
  return context.module.exports;
 }
@@ -61,4 +64,83 @@ test('wisdom processes immediate notes by default and nested notes only on opt-i
   assert.deepEqual(processed, recursive ? [top.path, deep.path] : [top.path]);
   assert.equal(result.processed, recursive ? 2 : 1);
  }
+});
+
+test('combine respects tag boundaries, one/any/all, optional subtags, sorting and recursion', async () => {
+ const f=fixture(), sub=new TFolder('source/sub');
+ f.source.children.push(sub);
+ const a=f.add(f.source,'A.md'), b=f.add(f.source,'B.md'), c=f.add(sub,'C.md'), d=f.add(f.source,'D.md');
+ const metadata=new Map([
+  [a,{tags:['#Book/part'],frontmatter:{tags:['draft'],date:'2026-05-20',chapter:12}}],
+  [b,{tags:['#book'],frontmatter:{date:'2026-04-01',chapter:2}}],
+  [c,{tags:['#book/part/one','#draft']}],
+  [d,{tags:['#bookcase']}]
+ ]);
+ f.app.metadataCache={getFileCache:file=>metadata.get(file)};
+ const s=new (load('concatonizer').ConcatonizerService)(f.app);
+ const defaults={mode:'one',tags:'#book',nested:true,sort:'name',descending:false,property:'date'};
+ const paths=(opts,recursive=true)=>Array.from(s.plan(f.source,'new',recursive,{...defaults,...opts}).rows,r=>r.file.basename).join('');
+ assert.equal(paths({}),'ABC');
+ assert.equal(paths({nested:false}),'B');
+ assert.equal(paths({mode:'all',tags:'book, #Draft'}),'AC');
+ assert.equal(paths({mode:'any',tags:'draft bookcase'}),'ACD');
+ assert.equal(paths({sort:'property'}),'BAC');
+ assert.equal(paths({sort:'property',descending:true}),'ABC');
+ assert.equal(paths({sort:'property',property:'chapter'}),'BAC');
+ assert.equal(paths({mode:'off',descending:true},false),'DBA');
+ assert.throws(()=>paths({tags:''}),/at least one/);
+ const writes=[];
+ f.app.vault.adapter={exists:async p=>f.entries.has(p)};
+ f.app.vault.read=async file=>'---\ntags: [book]\n---\n'+file.basename;
+ f.app.vault.create=async (p,text)=>writes.push([p,text]);
+ await s.combine(f.source,'new',true,true,false,{...defaults,sort:'property'});
+ assert.deepEqual(writes,[['source/new.md','B\n\nA\n\nC\n']]);
+ await assert.rejects(s.combine(f.source,'A.md',true,true,false,defaults),/already exists/);
+ assert.equal(writes.length,1);
+});
+
+test('linked dictionaries reread Markdown, validate syntax and exclude libraries', async () => {
+ const f=fixture(), file=f.add(f.source,'Library.md');
+ const {loadLibrary,libraryPaths}=load('dictionary');
+ let text='---\ntags: [notes]\n---\n# Heading\n- Travel; Trips\nWork';
+ f.app.vault.read=async()=>text;
+ const dict={notePath:file.path,content:'unused'};
+ assert.equal((await loadLibrary(f.app,dict,'categories')).categories.get('Travel'),'Trips');
+ text='First, Second = Alias';
+ const result=await loadLibrary(f.app,dict,'aliases');
+ assert.equal(result.aliases[0].variants.join('/'),'First/Second');
+ text='missing equals';
+ await assert.rejects(loadLibrary(f.app,dict,'aliases'),/line 1/);
+ text='../unsafe';
+ await assert.rejects(loadLibrary(f.app,dict,'categories'),/line 1/);
+ const excluded=libraryPaths({categorizerDictionaries:[dict],censorDictionaries:[]});
+ const service=new (load('categorizer').CategorizerService)(f.app,{});
+ assert.equal((await service.processFolder('source',{excluded},false)).processed,0);
+ f.entries.delete(file.path);
+ await assert.rejects(loadLibrary(f.app,dict,'categories'),/missing/);
+});
+
+test('local rewrite rejects remote endpoints and cloud models, removes metadata and preserves existing copies', async t => {
+ const {localRewrite}=load('local-censor');
+ const f=fixture(), file=f.add(f.source,'Private title.md');
+ assert.throws(()=>localRewrite(f.app,{aiProvider:'ollama',ollamaUrl:'https://example.org'},'test','edit'),/loopback/);
+ assert.throws(()=>localRewrite(f.app,{aiProvider:'ollama',ollamaUrl:'http://localhost:11434'},'model:cloud','edit'),/locally/);
+ const http=require('node:http');let request;
+ const server=http.createServer((req,res)=>{
+   let data=''; req.on('data',chunk=>data+=chunk);req.on('end',()=>{
+    request=JSON.parse(data);
+    res.end(JSON.stringify({response:'<think>private</think>\n---\nsource: old\n---\nA person took a walk.'}));
+   });
+ });
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ t.after(()=>server.close());
+ const writes=[];
+ f.app.vault.adapter={exists:async p=>p==='source/Censored'||p.endsWith('Rewrite 1.md')};
+ f.app.vault.read=async()=>'---\nprivate: metadata\n---\nExample took a walk.';
+ f.app.vault.create=async(p,body)=>writes.push([p,body]);
+ const run=localRewrite(f.app,{aiProvider:'ollama',ollamaUrl:'http://127.0.0.1:'+server.address().port},'local-model','custom instructions');
+ await run(file,new AbortController().signal);
+ assert.equal(request.system,'custom instructions');assert.equal(request.model,'local-model');
+ assert.equal(request.prompt,'Example took a walk.');
+ assert.deepEqual(writes,[['source/Censored/Rewrite 2.md','A person took a walk.\n']]);
 });

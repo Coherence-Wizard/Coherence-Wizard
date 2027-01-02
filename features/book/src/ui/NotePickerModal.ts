@@ -21,6 +21,7 @@ export class NotePickerModal extends Modal {
     contentEl.empty();
     contentEl.createEl('h2', { text: 'Create physical book — select notes' });
 
+    contentEl.createEl('p', { cls: 'book-merge-tip', text: 'Working with short notes? Right-click their folder and choose Coherence Wizard → Merge → Combine notes to create one larger note before printing.' });
     new Setting(contentEl)
       .setName('Book title')
       .setDesc('Enter a working title for this book project.')
